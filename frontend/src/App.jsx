@@ -19,6 +19,7 @@ import { ConfirmDialog } from '@/components/ui/alert-dialog'
 import { Alert } from '@/components/ui/surfaces'
 import { checkHealth, createSession, deleteSession, listSessions, renameSession } from '@/services/api'
 import { SAMPLE_ID, sampleIncident } from './sample-incident'
+import CommandPalette from '@/components/CommandPalette'
 import GradientText from '@/components/GradientText'
 import IncidentWorkspace from '@/components/IncidentWorkspace'
 
@@ -56,9 +57,22 @@ export default function App() {
   const [creating, setCreating] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [pendingDelete, setPendingDelete] = useState(null)
+  const [paletteOpen, setPaletteOpen] = useState(false)
   const [error, setError] = useState('')
   const sessionRequest = useRef(0)
+  const workspaceActionsRef = useRef(null)
   const connected = status === 'online'
+
+  useEffect(() => {
+    function onKeyDown(e) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setPaletteOpen((open) => !open)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
 
   useEffect(() => {
     const root = document.documentElement
@@ -384,6 +398,8 @@ export default function App() {
             sidebarCollapsed={!sidebarOpen}
             onSessionsChange={refreshSessions}
             onDelete={() => setPendingDelete(incident)}
+            onOpenPalette={() => setPaletteOpen(true)}
+            actionsRef={workspaceActionsRef}
           />
         ) : (
           <div className="flex flex-1 items-center justify-center p-6 text-sm text-muted-foreground">
@@ -391,6 +407,22 @@ export default function App() {
           </div>
         )}
       </main>
+
+      <CommandPalette
+        open={paletteOpen}
+        onOpenChange={setPaletteOpen}
+        sessions={sessions}
+        sampleId={SAMPLE_ID}
+        theme={theme}
+        onSelectSession={select}
+        onNewIncident={newIncident}
+        onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+        onOpenInspectorTab={(tab) => workspaceActionsRef.current?.openTab?.(tab)}
+        onToggleSplit={() => workspaceActionsRef.current?.toggleSplit?.()}
+        onVerify={() => workspaceActionsRef.current?.verify?.()}
+        onExport={() => workspaceActionsRef.current?.exportReport?.()}
+        onClearChat={() => workspaceActionsRef.current?.clearChat?.()}
+      />
 
       <ConfirmDialog
         open={!!pendingDelete}

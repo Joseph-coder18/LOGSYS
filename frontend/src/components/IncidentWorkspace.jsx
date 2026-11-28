@@ -9,16 +9,15 @@ import {
   IconCopy as Copy,
   IconDownload as Download,
   IconGitFork as GitFork,
+  IconLayoutColumns as LayoutColumns,
   IconPaperclip as Paperclip,
-  IconRotate as RotateCcw,
+  IconSearch as Search,
   IconShieldExclamation as ShieldAlert,
   IconShieldCheck as ShieldCheck,
-  IconAdjustmentsHorizontal as SlidersHorizontal,
   IconSparkles as Sparkles,
   IconUpload as Upload,
 } from '@tabler/icons-react'
 import { Button } from '@/components/ui/button'
-import { Popover } from '@/components/ui/popover'
 import { Alert } from '@/components/ui/surfaces'
 import { useIncidentSession } from '@/hooks/useIncidentSession'
 import { downloadPostmortem } from '@/lib/postmortem'
@@ -28,7 +27,9 @@ import BorderGlow from './BorderGlow'
 import ClickSpark from './ClickSpark'
 import CountUp from './CountUp'
 import FadeContent from './FadeContent'
-import InspectorDrawer from './InspectorDrawer'
+import GlareHover from './GlareHover'
+import InspectorDrawer, { DockedInspector } from './InspectorDrawer'
+import RichMessageText from './RichMessageText'
 import ShinyText from './ShinyText'
 import SpotlightCard from './SpotlightCard'
 
@@ -89,26 +90,24 @@ function AssistantMessage({ content, onOpenCitation }) {
         </div>
         <div className="min-w-0 flex-1 space-y-3">
           <div className="space-y-2.5 text-[15px] leading-7 text-[var(--fg-primary)]">
-            {claims.map((claim, idx) => (
-              <p key={idx} className="whitespace-pre-wrap break-words">
-                {claim.text}
-                {(claim.citations || []).length > 0 && (
-                  <span className="ml-1.5 inline-flex flex-wrap gap-1 align-baseline">
-                    {claim.citations.map((cit) => (
-                      <button
-                        key={cit.observation_id}
-                        type="button"
-                        onClick={() => onOpenCitation(cit)}
-                        title={cit.label}
-                        className="inline-flex h-5 items-center rounded-md border border-border bg-[var(--bg-elevated)] px-1.5 font-mono text-[11px] font-medium text-sky-400 transition-colors hover:border-sky-400/50 hover:bg-sky-500/10"
-                      >
-                        [{indexById.get(cit.observation_id)}]
-                      </button>
-                    ))}
-                  </span>
-                )}
-              </p>
-            ))}
+            {claims.map((claim, idx) => {
+              const citationsNode = (claim.citations || []).length > 0 ? (
+                <span className="ml-1.5 inline-flex flex-wrap gap-1 align-baseline">
+                  {claim.citations.map((cit) => (
+                    <button
+                      key={cit.observation_id}
+                      type="button"
+                      onClick={() => onOpenCitation(cit)}
+                      title={cit.label}
+                      className="inline-flex h-5 items-center rounded-md border border-border bg-[var(--bg-elevated)] px-1.5 font-mono text-[11px] font-medium text-sky-400 transition-colors hover:border-sky-400/50 hover:bg-sky-500/10"
+                    >
+                      [{indexById.get(cit.observation_id)}]
+                    </button>
+                  ))}
+                </span>
+              ) : null
+              return <RichMessageText key={idx} text={claim.text} citations={citationsNode} />
+            })}
           </div>
 
           {flaggedWarnings.length > 0 && (
@@ -172,21 +171,64 @@ export default function IncidentWorkspace({
   sidebarCollapsed,
   onSessionsChange,
   onDelete,
+  onOpenPalette,
+  actionsRef,
 }) {
   const session = useIncidentSession(incident, connected, onSessionsChange)
   const [draft, setDraft] = useState('')
-  const [scopeOpen, setScopeOpen] = useState(false)
-  const [scope, setScope] = useState({ service: '', start: '', end: '' })
   const [inspectorOpen, setInspectorOpen] = useState(false)
   const [inspectorTab, setInspectorTab] = useState('graph')
+  const [inspectorDocked, setInspectorDocked] = useState(() => localStorage.getItem('logmind-split') === 'true')
   const fileInputRef = useRef(null)
   const bottomRef = useRef(null)
+
+  useEffect(() => {
+    localStorage.setItem('logmind-split', String(inspectorDocked))
+  }, [inspectorDocked])
+
+  if (actionsRef) {
+    actionsRef.current = {
+      openTab: (tab) => {
+        setInspectorTab(tab)
+        setInspectorOpen(true)
+      },
+      toggleSplit: () => {
+        setInspectorDocked((d) => {
+          const next = !d
+          if (next) setInspectorOpen(true)
+          return next
+        })
+      },
+      verify: () => session.runVerification(),
+      exportReport: () =>
+        downloadPostmortem({
+          incident,
+          result: session.result,
+          causalCandidates: session.causalCandidates,
+          files: session.files,
+        }),
+      clearChat: () => session.resetChat(),
+    }
+  }
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop: (accepted) => {
       if (accepted.length) session.uploadFiles(accepted)
     },
     noClick: false,
+    disabled: session.sample || session.uploading,
+  })
+
+  const {
+    getRootProps: getGlobalDropProps,
+    getInputProps: getGlobalInputProps,
+    isDragActive: isGlobalDrag,
+  } = useDropzone({
+    onDrop: (accepted) => {
+      if (accepted.length) session.uploadFiles(accepted)
+    },
+    noClick: true,
+    noKeyboard: true,
     disabled: session.sample || session.uploading,
   })
 
@@ -210,11 +252,7 @@ export default function IncidentWorkspace({
     if (!draft.trim() || session.asking) return
     const text = draft
     setDraft('')
-    await session.sendQuestion(text, {
-      service: scope.service || undefined,
-      start: scope.start || undefined,
-      end: scope.end || undefined,
-    })
+    await session.sendQuestion(text)
   }
 
   function handleKeyDown(event) {
@@ -228,11 +266,20 @@ export default function IncidentWorkspace({
   const confPct = Number.isFinite(session.result?.confidence_score) && session.result.confidence_score > 0
     ? Math.round(session.result.confidence_score * 100)
     : null
-  const hasScope = Boolean(scope.service || scope.start || scope.end)
-  const services = session.timeline?.services || []
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div {...getGlobalDropProps()} className="relative flex h-full min-h-0 flex-row">
+      <div className="relative flex min-w-0 flex-1 flex-col">
+      <input {...getGlobalInputProps()} />
+      {isGlobalDrag && (
+        <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center bg-black/55 backdrop-blur-xs">
+          <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-emerald-400 bg-[var(--bg-surface)] px-8 py-6 text-center shadow-2xl">
+            <Upload className="size-7 text-emerald-400" />
+            <p className="text-sm font-semibold text-foreground">Drop telemetry files anywhere</p>
+            <p className="text-xs text-muted-foreground">Logs (.log, .txt), metrics (.json, .csv), or screenshots (.png, .jpg)</p>
+          </div>
+        </div>
+      )}
       {/* Top Minimal Context Bar */}
       <header className="flex h-13 shrink-0 items-center justify-between gap-3 border-b border-border bg-[var(--bg-canvas)]/90 px-4 backdrop-blur">
         <div className={`flex min-w-0 items-center gap-2.5 ${sidebarCollapsed ? 'pl-9' : ''}`}>
@@ -288,6 +335,32 @@ export default function IncidentWorkspace({
           >
             <Download className="size-3.5" />
             <span className="hidden md:inline">Export</span>
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={onOpenPalette}
+            title="Command Palette (Ctrl+K)"
+            className="hidden h-8 gap-1.5 text-xs text-muted-foreground hover:text-foreground sm:inline-flex"
+          >
+            <Search className="size-3.5" />
+            <kbd className="rounded border border-border bg-[var(--bg-elevated)] px-1 py-0.5 font-mono text-[10px]">Ctrl K</kbd>
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setInspectorDocked((d) => {
+                const next = !d
+                if (next) setInspectorOpen(true)
+                return next
+              })
+            }}
+            title="Toggle Split-Pane Canvas"
+            className={`hidden h-8 gap-1.5 text-xs lg:inline-flex ${inspectorOpen && inspectorDocked ? 'bg-muted text-foreground' : ''}`}
+          >
+            <LayoutColumns className="size-3.5" />
+            <span>Split</span>
           </Button>
           <Button
             variant="outline"
@@ -414,6 +487,43 @@ export default function IncidentWorkspace({
                 )
               })}
 
+              {!session.asking && session.messages[session.messages.length - 1]?.role === 'assistant' && (
+                <FadeContent trigger="mount" duration={0.3} y={6}>
+                  <div className="flex flex-wrap items-center gap-2 pl-10 pt-1">
+                    {(session.result?.decision === 'supported'
+                      ? [
+                          { label: 'Which services were affected?', run: () => session.sendQuestion('Which services were affected?') },
+                          { label: 'Draft an incident handoff', run: () => session.sendQuestion('Draft an incident handoff.') },
+                          { label: 'Open Causal Ranking', run: () => openInspector('causal') },
+                        ]
+                      : [
+                          { label: 'What telemetry is missing?', run: () => session.sendQuestion('What telemetry is missing to confirm the root cause?') },
+                          { label: 'Inspect Hypothesis Checks', run: () => openInspector('hypotheses') },
+                          { label: 'Open Causal Ranking', run: () => openInspector('causal') },
+                        ]
+                    ).map((chip) => (
+                      <GlareHover
+                        key={chip.label}
+                        borderRadius="9999px"
+                        background="var(--bg-surface)"
+                        borderColor="var(--border-subtle)"
+                        glareColor="#38bdf8"
+                        glareOpacity={0.22}
+                        className="inline-block"
+                      >
+                        <button
+                          type="button"
+                          onClick={chip.run}
+                          className="px-3 py-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
+                        >
+                          {chip.label}
+                        </button>
+                      </GlareHover>
+                    ))}
+                  </div>
+                </FadeContent>
+              )}
+
               {session.asking && (
                 <div className="flex items-center gap-3 py-2 text-sm text-muted-foreground">
                   <div className="grid size-7 place-items-center rounded-full border border-border bg-[var(--bg-elevated)]">
@@ -465,18 +575,7 @@ export default function IncidentWorkspace({
             colors={['#10b981', '#38bdf8', '#818cf8']}
             fillOpacity={0.25}
           >
-            <form onSubmit={handleSubmit} className="w-full p-2">
-          <textarea
-            rows={1}
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={handleKeyDown}
-            placeholder={session.sample ? 'Ask a question about the sample incident…' : 'Message LogMind-X about this incident…'}
-            className="max-h-40 w-full resize-none bg-transparent px-2.5 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
-          />
-
-          <div className="flex items-center justify-between gap-2 pt-1">
-            <div className="flex items-center gap-1">
+            <form onSubmit={handleSubmit} className="flex w-full items-end gap-2 px-2.5 py-2">
               {!session.sample && (
                 <>
                   <input
@@ -493,123 +592,71 @@ export default function IncidentWorkspace({
                   <Button
                     type="button"
                     variant="ghost"
-                    size="sm"
+                    size="icon"
                     onClick={() => fileInputRef.current?.click()}
                     disabled={session.uploading}
-                    className="h-8 gap-1.5 rounded-lg px-2 text-xs text-muted-foreground hover:text-foreground"
+                    title="Attach telemetry files"
+                    aria-label="Attach telemetry files"
+                    className="size-8 shrink-0 rounded-xl text-muted-foreground hover:text-foreground"
                   >
-                    {session.uploading ? <Spinner size="xs" /> : <Paperclip className="size-3.5" />}
-                    <span>Attach</span>
+                    {session.uploading ? <Spinner size="xs" /> : <Paperclip className="size-4" />}
                   </Button>
                 </>
               )}
 
-              <Popover
-                open={scopeOpen}
-                onOpenChange={setScopeOpen}
-                trigger={
+              <textarea
+                rows={1}
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                onKeyDown={handleKeyDown}
+                placeholder={session.sample ? 'Ask a question about the sample incident…' : 'Message LogMind-X about this incident…'}
+                className="max-h-40 min-w-0 flex-1 resize-none bg-transparent py-1.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
+              />
+
+              <div className="ml-auto shrink-0">
+                <ClickSpark sparkColor="#38bdf8" sparkCount={8} sparkRadius={16}>
                   <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setScopeOpen((o) => !o)}
-                    className={`h-8 gap-1.5 rounded-lg px-2 text-xs ${hasScope ? 'text-sky-400' : 'text-muted-foreground hover:text-foreground'}`}
+                    type="submit"
+                    size="icon"
+                    disabled={!draft.trim() || session.asking}
+                    aria-label="Send message"
+                    className="size-8 rounded-xl bg-foreground text-background hover:opacity-90 disabled:opacity-35"
                   >
-                    <SlidersHorizontal className="size-3.5" />
-                    <span>{scope.service || 'Scope'}</span>
+                    <ArrowUp className="size-4" />
                   </Button>
-                }
-              >
-                <div className="space-y-2.5 text-xs">
-                  <div className="font-medium">Filter query scope</div>
-                  <div>
-                    <label className="mb-1 block text-[11px] text-muted-foreground">Service</label>
-                    <select
-                      value={scope.service}
-                      onChange={(e) => setScope((s) => ({ ...s, service: e.target.value }))}
-                      className="w-full rounded-md border border-border bg-[var(--bg-canvas)] px-2 py-1.5 text-xs"
-                    >
-                      <option value="">All services</option>
-                      {services.map((svc) => <option key={svc} value={svc}>{svc}</option>)}
-                    </select>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label className="mb-1 block text-[11px] text-muted-foreground">UTC Start</label>
-                      <input
-                        type="text"
-                        placeholder="2024-01-15T02:29:00Z"
-                        value={scope.start}
-                        onChange={(e) => setScope((s) => ({ ...s, start: e.target.value }))}
-                        className="w-full rounded-md border border-border bg-[var(--bg-canvas)] px-2 py-1 text-[11px]"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-[11px] text-muted-foreground">UTC End</label>
-                      <input
-                        type="text"
-                        placeholder="2024-01-15T02:32:00Z"
-                        value={scope.end}
-                        onChange={(e) => setScope((s) => ({ ...s, end: e.target.value }))}
-                        className="w-full rounded-md border border-border bg-[var(--bg-canvas)] px-2 py-1 text-[11px]"
-                      />
-                    </div>
-                  </div>
-                  {hasScope && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setScope({ service: '', start: '', end: '' })}
-                      className="h-7 w-full text-[11px]"
-                    >
-                      Reset scope
-                    </Button>
-                  )}
-                </div>
-              </Popover>
-
-              {session.messages.length > 0 && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={session.resetChat}
-                  disabled={session.clearingChat}
-                  className="h-8 gap-1 rounded-lg px-2 text-xs text-muted-foreground hover:text-foreground"
-                >
-                  <RotateCcw className="size-3.5" />
-                  <span className="hidden sm:inline">Clear</span>
-                </Button>
-              )}
-            </div>
-
-            <ClickSpark sparkColor="#38bdf8" sparkCount={8} sparkRadius={16}>
-              <Button
-                type="submit"
-                size="icon"
-                disabled={!draft.trim() || session.asking}
-                aria-label="Send message"
-                className="size-8 rounded-xl bg-foreground text-background hover:opacity-90 disabled:opacity-35"
-              >
-                <ArrowUp className="size-4" />
-              </Button>
-            </ClickSpark>
-          </div>
-        </form>
+                </ClickSpark>
+              </div>
+            </form>
           </BorderGlow>
         </div>
       </div>
 
-      {/* Slide-over Right Inspector Drawer */}
-      <InspectorDrawer
-        open={inspectorOpen}
-        onOpenChange={setInspectorOpen}
-        activeTab={inspectorTab}
-        onTabChange={setInspectorTab}
-        incident={incident}
-        session={session}
-      />
+      </div>
+
+      {/* Slide-over Overlay Drawer (when not docked side-by-side) */}
+      {!(inspectorOpen && inspectorDocked) && (
+        <InspectorDrawer
+          open={inspectorOpen}
+          onOpenChange={setInspectorOpen}
+          activeTab={inspectorTab}
+          onTabChange={setInspectorTab}
+          onDock={() => setInspectorDocked(true)}
+          incident={incident}
+          session={session}
+        />
+      )}
+
+      {/* Docked Side-by-Side Split-Pane Canvas (lg+) */}
+      {inspectorOpen && inspectorDocked && (
+        <DockedInspector
+          activeTab={inspectorTab}
+          onTabChange={setInspectorTab}
+          onUndock={() => setInspectorDocked(false)}
+          onClose={() => setInspectorOpen(false)}
+          incident={incident}
+          session={session}
+        />
+      )}
     </div>
   )
 }

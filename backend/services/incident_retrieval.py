@@ -62,7 +62,7 @@ def retrieve_question_records(
 
 
 def semantic_retrieval_enabled() -> bool:
-    return bool(config.GEMINI_API_KEY and config.PINECONE_API_KEY)
+    return bool(config.PINECONE_API_KEY)
 
 
 def retrieve_semantic(session_dir: Path, question: str, terms: list[str], *, services: list[str] | None = None, start: str | None = None, end: str | None = None, diagnostics: dict | None = None) -> list[Observation]:

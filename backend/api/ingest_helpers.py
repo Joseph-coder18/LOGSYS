@@ -114,7 +114,7 @@ def _index_chunks(chunks: list[BaseChunk], session_id: str | None, result: Inges
 
 
 async def run_ingest(files: list[UploadFile], session_id: str | None = None) -> IngestResult:
-    from config import GEMINI_API_KEY, PINECONE_API_KEY
+    import config
     from services import image_analyzer, log_parser, metrics_parser
     from services.graph_store import get_stats
     from services.incident_context import parse_changes, save_dependencies
@@ -220,7 +220,7 @@ async def run_ingest(files: list[UploadFile], session_id: str | None = None) -> 
             auto_title_session(session_id, label)
 
     if all_chunks:
-        if GEMINI_API_KEY and PINECONE_API_KEY:
+        if config.PINECONE_API_KEY:
             await _run_in_threadpool(_index_chunks, all_chunks, session_id, result)
         else:
             result.warnings.append("Vector indexing is disabled because embedding or Pinecone credentials are missing.")
