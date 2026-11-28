@@ -331,13 +331,15 @@ def _check_metric_episode(
     metrics: list[Observation],
     caller_errors: list[Observation],
     pool_changes: list[Observation] | None = None,
+    threshold_override: float | None = None,
 ) -> VerifiedRCA:
     start = datetime.fromisoformat(spike.timestamp)
     window_start = start - WINDOW
     key = playbook.metric_key
+    threshold = threshold_override if threshold_override is not None else playbook.threshold
     baseline = next((event for event in reversed(metrics)
                      if window_start <= datetime.fromisoformat(event.timestamp) < start
-                     and 0 <= event.metric_values.get(key, -1) < playbook.threshold), None)
+                     and 0 <= event.metric_values.get(key, -1) < threshold), None)
     error = next(iter(_within(caller_errors, spike)), None)
     preceding_saturation = [
         event for event in metrics
@@ -419,8 +421,11 @@ def _metric_candidates(
         elif event.change_type == "config_change" and event.pool_limit_change and event.pool_limit_change.after < event.pool_limit_change.before:
             pool_changes_by_service.setdefault(event.service, []).append(event)
 
+    from services.settings_store import get_thresholds
+    thresholds = get_thresholds()
     candidates = []
     for playbook in _PLAYBOOKS:
+        threshold = thresholds.get(playbook.metric_key, playbook.threshold)
         series: dict[str, list[Observation]] = {}
         for event in events:
             if event.modality == "metrics" and playbook.metric_key in event.metric_values:
@@ -437,7 +442,7 @@ def _metric_candidates(
             )
             previous_high = False
             for sample in metrics:
-                high = sample.metric_values[playbook.metric_key] >= playbook.threshold
+                high = sample.metric_values[playbook.metric_key] >= threshold
                 if high and not previous_high:
                     candidates.append(
                         _check_metric_episode(
@@ -446,6 +451,7 @@ def _metric_candidates(
                             metrics,
                             caller_errors,
                             pool_changes=pool_changes_by_service.get(service, ()),
+                            threshold_override=threshold,
                         )
                     )
                 previous_high = high

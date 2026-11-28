@@ -93,6 +93,8 @@ def _detect_anomalies(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
         timestamp = _field(record, _TIME_FIELDS)
         prepared.append((normalize_timestamp(timestamp), index, timestamp, record))
 
+    from services.settings_store import get_thresholds
+    active_thresholds = {**_THRESHOLDS, **get_thresholds()}
     history = defaultdict(lambda: deque(maxlen=5))
     anomalies = []
     for utc, index, timestamp, record in sorted(prepared, key=lambda row: (row[0] is None, row[0], row[1])):
@@ -102,7 +104,7 @@ def _detect_anomalies(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
             # At most one historical value per distinct instant. Equal-time readings
             # cannot establish earlier samples or inflate a sparse baseline.
             previous = [reading for instant, reading in history[identity] if utc and instant < utc]
-            threshold = _THRESHOLDS.get(key.lower())
+            threshold = active_thresholds.get(key.lower())
             reason = None
             if threshold is not None and value > threshold:
                 reason = f"threshold breach (value={value:g}, threshold={threshold:g})"

@@ -16,4 +16,17 @@ export default defineConfig({
       },
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          react: ['react', 'react-dom'],
+          chakra: ['@chakra-ui/react', '@emotion/react'],
+          motion: ['motion', 'gsap'],
+          icons: ['@tabler/icons-react'],
+          graph: ['react-force-graph-2d'],
+        },
+      },
+    },
+  },
 })

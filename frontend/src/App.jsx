@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   IconActivity,
+  IconChartBar,
   IconCheck,
   IconFlask,
+  IconLayoutDashboard,
   IconLayoutSidebarLeftCollapse,
   IconLayoutSidebarLeftExpand,
   IconMessage,
@@ -10,6 +12,7 @@ import {
   IconPencil,
   IconPlus,
   IconSearch,
+  IconSettings,
   IconSun,
   IconTrash,
   IconX,
@@ -19,13 +22,20 @@ import { ConfirmDialog } from '@/components/ui/alert-dialog'
 import { Alert } from '@/components/ui/surfaces'
 import { checkHealth, createSession, deleteSession, listSessions, renameSession } from '@/services/api'
 import { SAMPLE_ID, sampleIncident } from './sample-incident'
+import BenchmarksPage from '@/components/BenchmarksPage'
 import CommandPalette from '@/components/CommandPalette'
+import DashboardPage from '@/components/DashboardPage'
 import GradientText from '@/components/GradientText'
 import IncidentWorkspace from '@/components/IncidentWorkspace'
+import SettingsPage from '@/components/SettingsPage'
 
-function readInitialSession() {
+function readInitialState() {
   const params = new URLSearchParams(window.location.search)
-  return params.get('session') || SAMPLE_ID
+  const view = params.get('view')
+  return {
+    view: ['dashboard', 'benchmarks', 'settings'].includes(view) ? view : 'chat',
+    session: params.get('session') || SAMPLE_ID,
+  }
 }
 
 function groupByDate(items) {
@@ -48,7 +58,9 @@ function groupByDate(items) {
 export default function App() {
   const [status, setStatus] = useState('checking')
   const [sessions, setSessions] = useState([])
-  const [selected, setSelected] = useState(readInitialSession)
+  const [initial] = useState(readInitialState)
+  const [activeView, setActiveView] = useState(initial.view)
+  const [selected, setSelected] = useState(initial.session)
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [search, setSearch] = useState('')
   const [editingId, setEditingId] = useState(null)
@@ -78,21 +90,28 @@ export default function App() {
     const root = document.documentElement
     if (theme === 'light') {
       root.classList.add('light')
+      root.classList.remove('dark')
     } else {
       root.classList.remove('light')
+      root.classList.add('dark')
     }
     localStorage.setItem('logmind-theme', theme)
   }, [theme])
 
   useEffect(() => {
     const url = new URL(window.location.href)
+    if (activeView === 'chat') {
+      url.searchParams.delete('view')
+    } else {
+      url.searchParams.set('view', activeView)
+    }
     if (selected === SAMPLE_ID) {
       url.searchParams.delete('session')
     } else {
       url.searchParams.set('session', selected)
     }
     window.history.replaceState({}, '', url)
-  }, [selected])
+  }, [selected, activeView])
 
   const refreshSessions = useCallback(async () => {
     const request = ++sessionRequest.current
@@ -128,6 +147,13 @@ export default function App() {
 
   function select(id) {
     setSelected(id)
+    setActiveView('chat')
+    setError('')
+    if (window.innerWidth < 768) setSidebarOpen(false)
+  }
+
+  function openView(view) {
+    setActiveView(view)
     setError('')
     if (window.innerWidth < 768) setSidebarOpen(false)
   }
@@ -258,7 +284,7 @@ export default function App() {
                   </div>
                   <div className="space-y-0.5">
                     {items.map((item) => {
-                      const active = selected === item.id
+                      const active = activeView === 'chat' && selected === item.id
                       const isEditing = editingId === item.id
                       return (
                         <div
@@ -337,12 +363,39 @@ export default function App() {
               type="button"
               onClick={() => select(SAMPLE_ID)}
               className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition-colors ${
-                selected === SAMPLE_ID ? 'bg-muted font-medium text-foreground' : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
+                activeView === 'chat' && selected === SAMPLE_ID ? 'bg-muted font-medium text-foreground' : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
               }`}
             >
               <IconFlask className="size-3.5 shrink-0 text-emerald-400" stroke={1.75} />
               <span className="truncate">Sample DB Incident</span>
             </button>
+
+            <div className="mt-5 mb-1.5 border-t border-border pt-3 px-2 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+              Workspace
+            </div>
+            <div className="space-y-0.5">
+              {[
+                { id: 'dashboard', label: 'Dashboard', icon: IconLayoutDashboard },
+                { id: 'benchmarks', label: 'Benchmarks Lab', icon: IconChartBar },
+                { id: 'settings', label: 'Settings', icon: IconSettings },
+              ].map((nav) => {
+                const Icon = nav.icon
+                const active = activeView === nav.id
+                return (
+                  <button
+                    key={nav.id}
+                    type="button"
+                    onClick={() => openView(nav.id)}
+                    className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition-colors ${
+                      active ? 'bg-muted font-medium text-foreground' : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
+                    }`}
+                  >
+                    <Icon className="size-3.5 shrink-0 opacity-80" stroke={1.75} />
+                    <span className="truncate">{nav.label}</span>
+                  </button>
+                )
+              })}
+            </div>
           </div>
 
           {/* Sidebar Footer: Status + Theme */}
@@ -390,14 +443,28 @@ export default function App() {
           </div>
         )}
 
-        {incident ? (
+        {activeView === 'dashboard' ? (
+          <DashboardPage
+            theme={theme}
+            onOpenSession={select}
+            onNewIncident={newIncident}
+            onDeleteSession={(item) => setPendingDelete(item)}
+          />
+        ) : activeView === 'benchmarks' ? (
+          <BenchmarksPage theme={theme} />
+        ) : activeView === 'settings' ? (
+          <SettingsPage
+            theme={theme}
+            onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+          />
+        ) : incident ? (
           <IncidentWorkspace
             key={incident.id}
             incident={incident}
+            theme={theme}
             connected={connected}
             sidebarCollapsed={!sidebarOpen}
             onSessionsChange={refreshSessions}
-            onDelete={() => setPendingDelete(incident)}
             onOpenPalette={() => setPaletteOpen(true)}
             actionsRef={workspaceActionsRef}
           />
@@ -417,11 +484,15 @@ export default function App() {
         onSelectSession={select}
         onNewIncident={newIncident}
         onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
-        onOpenInspectorTab={(tab) => workspaceActionsRef.current?.openTab?.(tab)}
+        onOpenInspectorTab={(tab) => {
+          setActiveView('chat')
+          setTimeout(() => workspaceActionsRef.current?.openTab?.(tab), 0)
+        }}
         onToggleSplit={() => workspaceActionsRef.current?.toggleSplit?.()}
         onVerify={() => workspaceActionsRef.current?.verify?.()}
         onExport={() => workspaceActionsRef.current?.exportReport?.()}
         onClearChat={() => workspaceActionsRef.current?.clearChat?.()}
+        onOpenView={openView}
       />
 
       <ConfirmDialog

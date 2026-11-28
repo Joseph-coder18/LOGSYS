@@ -46,10 +46,11 @@ app = FastAPI(
 # CORS – allow all origins so Railway/Render/cloud frontends work
 # In production you can restrict this to your frontend domain
 import os as _os
-_ALLOWED_ORIGIN = _os.getenv("FRONTEND_URL", "*")
+_RAW_ORIGINS = _os.getenv("FRONTEND_URL", "*")
+_ALLOWED_ORIGINS = [o.strip() for o in _RAW_ORIGINS.split(",") if o.strip()] or ["*"]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],          # wildcard — safe because API keys live server-side
+    allow_origins=_ALLOWED_ORIGINS,
     allow_credentials=False,       # must be False when allow_origins=["*"]
     allow_methods=["*"],
     allow_headers=["*"],

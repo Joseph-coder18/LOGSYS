@@ -201,6 +201,18 @@ def list_sessions() -> list[dict]:
 
 
 @_state_locked
+def list_sessions_with_verifications() -> list[tuple[dict, dict | None]]:
+    """Load session summaries and saved verification payloads under a single lock."""
+    entries = _load_index()
+    out: list[tuple[dict, dict | None]] = []
+    for entry in entries:
+        meta = _load_meta(entry["id"]) or entry
+        ver = meta.get("verification") if isinstance(meta.get("verification"), dict) else None
+        out.append((entry, ver))
+    return out
+
+
+@_state_locked
 def update_session(session_id: str, **kwargs: Any) -> dict | None:
     """
     Update mutable fields on a session (name, files, node_count, edge_count).

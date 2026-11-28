@@ -118,6 +118,8 @@ export default function InvestigationGraph({ graph, referenceNode, focusSelectio
     if (isImpact) layoutImpactNodes(graphNodes, distances, vertical)
     const timeline = isTemporal ? layoutTemporalNodes(graphNodes, width - Math.min(160, width * 0.35) - 45) : null
     return { nodes: graphNodes, links: edges.map(edge => ({ ...edge })), timeline }
+    // layoutVersion intentionally forces a fresh node/link clone to reset force layout.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nodes, edges, isImpact, isTemporal, distances, vertical, layoutVersion, width])
   const selected = selectedId === null ? undefined : nodes.find(node => node.id === selectedId) || nodes.find(node => node.id === origin)
   const hovered = nodes.find(node => node.id === hoveredId)

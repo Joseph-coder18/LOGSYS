@@ -4,7 +4,7 @@ import logging
 from fastapi import APIRouter, File, HTTPException, UploadFile
 from fastapi.responses import JSONResponse
 
-from api.ingest_helpers import QueryRequest, run_ingest
+from api.ingest_helpers import QueryRequest, _run_in_threadpool, run_ingest
 from models import IngestResult, RCAOutput
 
 logger = logging.getLogger("logmind.api")
@@ -27,7 +27,7 @@ async def query_incident(request: QueryRequest):
     logger.info("Global query: %s", request.query)
     try:
         from agents.orchestrator import Orchestrator
-        return Orchestrator().run(request.query, session_id=None, demo=request.demo)
+        return await _run_in_threadpool(Orchestrator().run, request.query, None, request.demo)
     except Exception as exc:
         logger.error("Orchestrator error: %s", exc, exc_info=True)
         return RCAOutput(

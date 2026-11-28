@@ -12,7 +12,7 @@ import {
   sessionQuery,
   verifyIncident,
 } from '@/services/api'
-import { SAMPLE_ID, sampleGraph, sampleOverview, samplePrompts, sampleResult } from '@/sample-incident'
+import { SAMPLE_ID, sampleGraph, sampleObservations, sampleOverview, samplePrompts, sampleResult } from '@/sample-incident'
 
 const emptyGraph = { nodes: [], edges: [] }
 const emptyTimeline = {
@@ -21,6 +21,12 @@ const emptyTimeline = {
   counts: { all: 0, anomalies: 0, changes: 0, errors: 0 },
   services: [],
 }
+const sampleTimeline = {
+  observations: sampleObservations,
+  next_offset: null,
+  counts: { all: sampleObservations.length, anomalies: 2, changes: 0, errors: 2 },
+  services: ['user-db', 'auth-service', 'api-gateway'],
+}
 const allEvents = { category: 'all', service: '', start: '', end: '' }
 
 export function useIncidentSession(incident, connected, onSessionsChange) {
@@ -28,7 +34,7 @@ export function useIncidentSession(incident, connected, onSessionsChange) {
   const [files, setFiles] = useState(incident.files || [])
   const [graph, setGraph] = useState(sample ? sampleGraph : emptyGraph)
   const [overview, setOverview] = useState(sample ? sampleOverview : null)
-  const [timeline, setTimeline] = useState(sample ? { ...emptyTimeline, services: ['user-db', 'auth-service', 'api-gateway'] } : emptyTimeline)
+  const [timeline, setTimeline] = useState(sample ? sampleTimeline : emptyTimeline)
   const [timelineFilter, setTimelineFilter] = useState(allEvents)
   const [timelineLoading, setTimelineLoading] = useState(false)
   const [timelineError, setTimelineError] = useState('')
@@ -67,7 +73,7 @@ export function useIncidentSession(incident, connected, onSessionsChange) {
     setFiles(incident.files || [])
     setGraph(sample ? sampleGraph : emptyGraph)
     setOverview(sample ? sampleOverview : null)
-    setTimeline(sample ? { ...emptyTimeline, services: ['user-db', 'auth-service', 'api-gateway'] } : emptyTimeline)
+    setTimeline(sample ? sampleTimeline : emptyTimeline)
     setTimelineFilter(allEvents)
     setResult(sample ? sampleResult : null)
     setCausalCandidates([])
@@ -93,6 +99,8 @@ export function useIncidentSession(incident, connected, onSessionsChange) {
     })
     loadTimeline(allEvents, 0, false)
     return () => { active = false }
+    // Re-sync only on incident/connection switch; incident.files is seeded on mount/switch.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [incident.id, connected, sample, loadTimeline])
 
   async function uploadFiles(selectedFiles) {

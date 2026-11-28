@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Dialog } from '@base-ui/react/dialog'
 import {
+  IconChartBar,
   IconChartLine,
   IconClock,
   IconDownload,
@@ -8,6 +9,7 @@ import {
   IconFlask,
   IconGitFork,
   IconLayoutColumns,
+  IconLayoutDashboard,
   IconListCheck,
   IconMessage,
   IconMoon,
@@ -15,6 +17,7 @@ import {
   IconPlus,
   IconRotate,
   IconSearch,
+  IconSettings,
   IconShieldCheck,
   IconSun,
 } from '@tabler/icons-react'
@@ -34,12 +37,16 @@ export default function CommandPalette({
   onVerify,
   onExport,
   onClearChat,
+  onOpenView,
 }) {
   const [query, setQuery] = useState('')
   const [activeIndex, setActiveIndex] = useState(0)
 
   const commands = useMemo(() => {
     const items = [
+      { id: 'view-dashboard', group: 'Pages', label: 'Open Dashboard', icon: IconLayoutDashboard, run: () => onOpenView?.('dashboard') },
+      { id: 'view-benchmarks', group: 'Pages', label: 'Open Benchmarks & Novelty Lab', icon: IconChartBar, run: () => onOpenView?.('benchmarks') },
+      { id: 'view-settings', group: 'Pages', label: 'Open Settings', icon: IconSettings, run: () => onOpenView?.('settings') },
       { id: 'new-incident', group: 'Actions', label: 'Create new incident', icon: IconPlus, run: onNewIncident },
       { id: 'verify', group: 'Actions', label: 'Verify root cause', icon: IconShieldCheck, run: onVerify },
       { id: 'export', group: 'Actions', label: 'Export Markdown postmortem', icon: IconDownload, run: onExport },
@@ -86,6 +93,7 @@ export default function CommandPalette({
     onClearChat,
     onOpenInspectorTab,
     onSelectSession,
+    onOpenView,
   ])
 
   useEffect(() => {

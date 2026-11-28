@@ -167,10 +167,10 @@ function AssistantMessage({ content, onOpenCitation }) {
 
 export default function IncidentWorkspace({
   incident,
+  theme = 'dark',
   connected,
   sidebarCollapsed,
   onSessionsChange,
-  onDelete,
   onOpenPalette,
   actionsRef,
 }) {
@@ -415,6 +415,7 @@ export default function IncidentWorkspace({
               {/* Inline Dropzone when no files yet */}
               {!session.sample && session.files.length === 0 && (
                 <SpotlightCard
+                  theme={theme}
                   spotlightColor="rgba(16, 185, 129, 0.22)"
                   className="mt-6 w-full max-w-lg rounded-2xl border border-dashed border-border bg-[var(--bg-surface)] p-0"
                 >
@@ -450,6 +451,7 @@ export default function IncidentWorkspace({
                   ).slice(0, 4).map((prompt) => (
                     <SpotlightCard
                       key={prompt.label}
+                      theme={theme}
                       spotlightColor="rgba(56, 189, 248, 0.2)"
                       className="rounded-xl border border-border bg-[var(--bg-surface)] p-0"
                     >
@@ -571,7 +573,7 @@ export default function IncidentWorkspace({
             borderRadius={18}
             glowRadius={24}
             glowIntensity={0.65}
-            backgroundColor="var(--bg-surface)"
+            backgroundColor={theme === 'light' ? '#ffffff' : '#18191e'}
             colors={['#10b981', '#38bdf8', '#818cf8']}
             fillOpacity={0.25}
           >

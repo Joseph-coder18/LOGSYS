@@ -90,6 +90,10 @@ export function InspectorPanel({
 }) {
   const [remediation, setRemediation] = useState(null)
   const [remediating, setRemediating] = useState(false)
+
+  useEffect(() => {
+    setRemediation(null)
+  }, [incident.id])
   const {
     sourceSheet,
     setSourceSheet,
