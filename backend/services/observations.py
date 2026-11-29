@@ -13,8 +13,65 @@ from uuid import NAMESPACE_URL, uuid5
 from models import ActivityBucket, IncidentOverview, Observation, ObservationCounts, ObservationFilter, ObservationPage
 
 
+def _is_managed_session_dir(session_dir: Path) -> bool:
+    from services.session_store import _SESSIONS_DIR
+    from services.supabase_client import is_supabase_enabled
+
+    return is_supabase_enabled() and session_dir.parent == _SESSIONS_DIR
+
+
+def _hydrate_from_supabase(session_dir: Path, path: Path) -> None:
+    from services.supabase_client import select_rows
+
+    session_id = session_dir.name
+    obs_rows = select_rows("session_observations", filters={"session_id": f"eq.{session_id}"})
+    dep_rows = select_rows("session_dependencies", filters={"session_id": f"eq.{session_id}"})
+    if not obs_rows and not dep_rows:
+        return
+
+    session_dir.mkdir(parents=True, exist_ok=True)
+    with closing(sqlite3.connect(path, timeout=30)) as db, db:
+        db.execute("CREATE TABLE IF NOT EXISTS observations (id TEXT PRIMARY KEY, timestamp TEXT, payload TEXT NOT NULL)")
+        db.execute("CREATE INDEX IF NOT EXISTS observations_time ON observations (timestamp, id)")
+        db.execute("CREATE TABLE IF NOT EXISTS observation_sources (observation_id TEXT PRIMARY KEY, source_digest TEXT NOT NULL, source_file TEXT NOT NULL, source_position INTEGER NOT NULL)")
+        db.execute("CREATE INDEX IF NOT EXISTS observation_source_lookup ON observation_sources (source_digest, source_file, source_position)")
+        db.execute("CREATE TABLE IF NOT EXISTS dependencies (caller TEXT NOT NULL, callee TEXT NOT NULL, source_file TEXT NOT NULL, source_position INTEGER NOT NULL, PRIMARY KEY (caller, callee))")
+        if obs_rows:
+            db.executemany(
+                "INSERT OR REPLACE INTO observations VALUES (?, ?, ?)",
+                [(r["id"], r["data"].get("timestamp"), r["data"]["payload"]) for r in obs_rows],
+            )
+            db.executemany(
+                "INSERT OR IGNORE INTO observation_sources VALUES (?, ?, ?, ?)",
+                [
+                    (
+                        r["id"],
+                        r["data"].get("source_digest", ""),
+                        r["data"].get("source_file", ""),
+                        int(r["data"].get("source_position", 0)),
+                    )
+                    for r in obs_rows
+                    if "source_file" in r["data"]
+                ],
+            )
+        if dep_rows and isinstance(dep_rows[0].get("deps_json"), list):
+            db.executemany(
+                "INSERT OR REPLACE INTO dependencies VALUES (?, ?, ?, ?)",
+                [
+                    (d["caller"], d["callee"], d["source_file"], int(d["source_position"]))
+                    for d in dep_rows[0]["deps_json"]
+                ],
+            )
+
+
 def database_path(session_dir: Path) -> Path:
-    return session_dir / "observations.sqlite3"
+    path = session_dir / "observations.sqlite3"
+    if not path.exists() and _is_managed_session_dir(session_dir):
+        try:
+            _hydrate_from_supabase(session_dir, path)
+        except Exception:
+            pass
+    return path
 
 
 def iter_observations(session_dir: Path) -> Iterator[Observation]:
@@ -50,7 +107,9 @@ def save_observations(
 ) -> int:
     if not observations:
         return 0
-    with closing(sqlite3.connect(database_path(session_dir), timeout=30)) as db, db:
+    path = database_path(session_dir)
+    session_dir.mkdir(parents=True, exist_ok=True)
+    with closing(sqlite3.connect(path, timeout=30)) as db, db:
         db.execute("BEGIN IMMEDIATE")
         db.execute("CREATE TABLE IF NOT EXISTS observations (id TEXT PRIMARY KEY, timestamp TEXT, payload TEXT NOT NULL)")
         db.execute("CREATE INDEX IF NOT EXISTS observations_time ON observations (timestamp, id)")
@@ -97,7 +156,28 @@ def save_observations(
         db.executemany("INSERT INTO observations VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET timestamp=excluded.timestamp, payload=excluded.payload WHERE observations.payload != excluded.payload", rows)
         db.executemany("INSERT OR IGNORE INTO observation_sources VALUES (?, ?, ?, ?)",
                        [(event.id, source_digest, event.source_file, event.source_position) for event in observations])
-        return len({row[0] for row in rows} - before)
+        added = len({row[0] for row in rows} - before)
+
+    if _is_managed_session_dir(session_dir):
+        from services.supabase_client import upsert_rows
+
+        supa_rows = [
+            {
+                "session_id": session_dir.name,
+                "id": event.id,
+                "data": {
+                    "timestamp": event.timestamp,
+                    "payload": event.model_dump_json(),
+                    "source_digest": source_digest,
+                    "source_file": event.source_file,
+                    "source_position": event.source_position,
+                },
+            }
+            for event in observations
+        ]
+        upsert_rows("session_observations", supa_rows, on_conflict="session_id,id")
+
+    return added
 
 
 _SERVICE = "json_extract(payload, '$.service')"

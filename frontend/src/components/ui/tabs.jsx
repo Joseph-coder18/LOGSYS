@@ -10,7 +10,7 @@ export function TabsList({ className, ...props }) {
     <TabsPrimitive.List
       data-slot="tabs-list"
       className={cn(
-        'no-scrollbar flex items-center gap-1 overflow-x-auto rounded-xl border border-border bg-[var(--bg-elevated)] p-1',
+        'no-scrollbar flex items-center gap-1 overflow-x-auto border-b border-border',
         className,
       )}
       {...props}
@@ -23,7 +23,7 @@ export function TabsTrigger({ className, ...props }) {
     <TabsPrimitive.Tab
       data-slot="tabs-trigger"
       className={cn(
-        'flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground data-active:bg-[var(--bg-canvas)] data-active:text-foreground data-active:shadow-xs [&_svg]:size-3.5',
+        '-mb-px flex shrink-0 items-center gap-1.5 border-b-2 border-transparent px-2.5 py-2 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground data-active:border-foreground data-active:text-foreground [&_svg]:size-3.5',
         className,
       )}
       {...props}

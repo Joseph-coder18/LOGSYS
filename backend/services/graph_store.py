@@ -8,6 +8,7 @@ Supports two modes:
 from __future__ import annotations
 
 import logging
+import os
 import pickle
 from pathlib import Path
 from typing import Any
@@ -18,8 +19,12 @@ from services.session_store import session_graph_lock
 logger = logging.getLogger("logmind.graph_store")
 
 # ── Global graph (backward-compat) ───────────────────────────────────────────
+_DATA_ROOT = Path(
+    os.getenv("LOGMIND_DATA_DIR")
+    or ("/tmp/logmind-data" if os.getenv("VERCEL") else str(Path(__file__).parent.parent / "data"))
+)
 _graph: nx.DiGraph = nx.DiGraph()
-_GRAPH_PATH = Path(__file__).parent.parent / "data" / "graph.gpickle"
+_GRAPH_PATH = _DATA_ROOT / "graph.gpickle"
 
 
 # ── Global graph persistence ──────────────────────────────────────────────────
@@ -27,6 +32,9 @@ _GRAPH_PATH = Path(__file__).parent.parent / "data" / "graph.gpickle"
 def load_graph() -> None:
     """Load the global graph singleton from disk."""
     global _graph
+    if os.getenv("VERCEL"):
+        _graph = nx.DiGraph()
+        return
     if _GRAPH_PATH.exists():
         try:
             with open(_GRAPH_PATH, "rb") as fh:

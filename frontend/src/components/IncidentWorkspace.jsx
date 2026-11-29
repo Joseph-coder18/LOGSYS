@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { useDropzone } from 'react-dropzone'
-import { Badge as ChakraBadge, HStack, Spinner } from '@chakra-ui/react'
+import { Spinner } from '@chakra-ui/react'
 import {
   IconActivity as Activity,
   IconAlertTriangle as AlertTriangle,
+  IconArrowRight as ArrowRight,
   IconArrowUp as ArrowUp,
   IconCheck as Check,
   IconCopy as Copy,
@@ -14,7 +15,7 @@ import {
   IconSearch as Search,
   IconShieldExclamation as ShieldAlert,
   IconShieldCheck as ShieldCheck,
-  IconSparkles as Sparkles,
+  IconTerminal2 as Terminal,
   IconUpload as Upload,
 } from '@tabler/icons-react'
 import { Button } from '@/components/ui/button'
@@ -22,21 +23,22 @@ import { Alert } from '@/components/ui/surfaces'
 import { useIncidentSession } from '@/hooks/useIncidentSession'
 import { downloadPostmortem } from '@/lib/postmortem'
 import { samplePrompts } from '@/sample-incident'
-import BlurText from './BlurText'
-import BorderGlow from './BorderGlow'
-import ClickSpark from './ClickSpark'
-import CountUp from './CountUp'
-import FadeContent from './FadeContent'
-import GlareHover from './GlareHover'
 import InspectorDrawer, { DockedInspector } from './InspectorDrawer'
 import RichMessageText from './RichMessageText'
-import ShinyText from './ShinyText'
-import SpotlightCard from './SpotlightCard'
 
 const verdictStyles = {
-  supported: { label: 'Supported', colorPalette: 'green' },
-  ambiguous: { label: 'Ambiguous', colorPalette: 'yellow' },
-  insufficient_evidence: { label: 'Insufficient evidence', colorPalette: 'orange' },
+  supported: {
+    label: 'Supported',
+    pill: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-500',
+  },
+  ambiguous: {
+    label: 'Ambiguous',
+    pill: 'border-amber-500/30 bg-amber-500/10 text-amber-500',
+  },
+  insufficient_evidence: {
+    label: 'Insufficient evidence',
+    pill: 'border-amber-500/30 bg-amber-500/10 text-amber-500',
+  },
 }
 
 const modeLabels = {
@@ -83,91 +85,90 @@ function AssistantMessage({ content, onOpenCitation }) {
   }
 
   return (
-    <FadeContent trigger="mount" duration={0.35} y={8}>
-      <div className="group flex gap-3.5 py-2">
-        <div className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full border border-border bg-[var(--bg-elevated)] text-emerald-400">
-          <Activity className="size-3.5" />
-        </div>
-        <div className="min-w-0 flex-1 space-y-3">
-          <div className="space-y-2.5 text-[15px] leading-7 text-[var(--fg-primary)]">
-            {claims.map((claim, idx) => {
-              const citationsNode = (claim.citations || []).length > 0 ? (
-                <span className="ml-1.5 inline-flex flex-wrap gap-1 align-baseline">
-                  {claim.citations.map((cit) => (
-                    <button
-                      key={cit.observation_id}
-                      type="button"
-                      onClick={() => onOpenCitation(cit)}
-                      title={cit.label}
-                      className="inline-flex h-5 items-center rounded-md border border-border bg-[var(--bg-elevated)] px-1.5 font-mono text-[11px] font-medium text-sky-400 transition-colors hover:border-sky-400/50 hover:bg-sky-500/10"
-                    >
-                      [{indexById.get(cit.observation_id)}]
-                    </button>
-                  ))}
-                </span>
-              ) : null
-              return <RichMessageText key={idx} text={claim.text} citations={citationsNode} />
-            })}
-          </div>
-
-          {flaggedWarnings.length > 0 && (
-            <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
-              <div className="mb-1 flex items-center gap-1.5 font-medium">
-                <ShieldAlert className="size-3.5" />
-                Claim Auditor flagged {flaggedWarnings.length} potential mismatch{flaggedWarnings.length > 1 ? 'es' : ''}:
-              </div>
-              <ul className="list-disc space-y-0.5 pl-4 text-[11px] opacity-90">
-                {flaggedWarnings.map((w, i) => <li key={i}>{w}</li>)}
-              </ul>
-            </div>
-          )}
-
-          <div className="flex flex-wrap items-center gap-2 pt-0.5 text-xs text-muted-foreground">
-            {confPct !== null && (
-              <ChakraBadge
-                size="sm"
-                variant="subtle"
-                colorPalette={confPct >= 80 ? 'green' : confPct >= 50 ? 'yellow' : 'red'}
-              >
-                <CountUp key={confPct} from={0} to={confPct} duration={0.6} trigger="load" suffix="% confidence" />
-              </ChakraBadge>
-            )}
-            {typeof auditScore === 'number' && (
-              <ChakraBadge
-                size="sm"
-                variant="subtle"
-                colorPalette={auditScore === 1 ? 'green' : 'yellow'}
-              >
-                {auditScore === 1 ? (
-                  <span className="inline-flex items-center gap-1"><ShieldCheck className="size-3" />Audit 100%</span>
-                ) : (
-                  <span className="inline-flex items-center gap-1"><ShieldAlert className="size-3" />Audit {Math.round(auditScore * 100)}%</span>
-                )}
-              </ChakraBadge>
-            )}
-            {content?.answer_mode && (
-              <span className="rounded-md bg-[var(--bg-elevated)] px-2 py-0.5 text-[11px]">
-                {modeLabels[content.answer_mode] || content.answer_mode}
+    <div className="group flex gap-3.5 py-2">
+      <div className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg border border-border bg-[var(--bg-surface)] text-foreground">
+        <Activity className="size-3.5" />
+      </div>
+      <div className="min-w-0 flex-1 space-y-3">
+        <div className="space-y-2.5 text-[14px] leading-7 text-[var(--fg-primary)]">
+          {claims.map((claim, idx) => {
+            const citationsNode = (claim.citations || []).length > 0 ? (
+              <span className="ml-1.5 inline-flex flex-wrap gap-1 align-baseline">
+                {claim.citations.map((cit) => (
+                  <button
+                    key={cit.observation_id}
+                    type="button"
+                    onClick={() => onOpenCitation(cit)}
+                    title={cit.label}
+                    className="inline-flex h-5 items-center rounded border border-border bg-[var(--bg-surface)] px-1.5 font-mono text-[11px] font-medium text-sky-500 transition-colors hover:border-sky-500/50 hover:bg-sky-500/10"
+                  >
+                    [{indexById.get(cit.observation_id)}]
+                  </button>
+                ))}
               </span>
-            )}
-            <button
-              type="button"
-              onClick={handleCopy}
-              className="ml-auto inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] text-muted-foreground opacity-75 transition hover:bg-muted hover:text-foreground group-hover:opacity-100"
-            >
-              {copied ? <Check className="size-3 text-emerald-400" /> : <Copy className="size-3" />}
-              {copied ? 'Copied' : 'Copy'}
-            </button>
+            ) : null
+            return <RichMessageText key={idx} text={claim.text} citations={citationsNode} />
+          })}
+        </div>
+
+        {flaggedWarnings.length > 0 && (
+          <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-500">
+            <div className="mb-1 flex items-center gap-1.5 font-medium">
+              <ShieldAlert className="size-3.5" />
+              Claim Auditor flagged {flaggedWarnings.length} potential mismatch{flaggedWarnings.length > 1 ? 'es' : ''}:
+            </div>
+            <ul className="list-disc space-y-0.5 pl-4 text-[11px] opacity-90">
+              {flaggedWarnings.map((w, i) => <li key={i}>{w}</li>)}
+            </ul>
           </div>
+        )}
+
+        <div className="flex flex-wrap items-center gap-2 pt-0.5 text-xs text-muted-foreground">
+          {confPct !== null && (
+            <span className={`tabular-nums rounded-md border px-2 py-0.5 font-mono text-[11px] font-medium ${
+              confPct >= 80
+                ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-500'
+                : confPct >= 50
+                  ? 'border-amber-500/30 bg-amber-500/10 text-amber-500'
+                  : 'border-rose-500/30 bg-rose-500/10 text-rose-500'
+            }`}>
+              {confPct}% confidence
+            </span>
+          )}
+          {typeof auditScore === 'number' && (
+            <span className={`tabular-nums inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[11px] font-medium ${
+              auditScore === 1
+                ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-500'
+                : 'border-amber-500/30 bg-amber-500/10 text-amber-500'
+            }`}>
+              {auditScore === 1 ? (
+                <><ShieldCheck className="size-3" />Audit 100%</>
+              ) : (
+                <><ShieldAlert className="size-3" />Audit {Math.round(auditScore * 100)}%</>
+              )}
+            </span>
+          )}
+          {content?.answer_mode && (
+            <span className="rounded-md border border-border bg-[var(--bg-surface)] px-2 py-0.5 text-[11px]">
+              {modeLabels[content.answer_mode] || content.answer_mode}
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={handleCopy}
+            className="ml-auto inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] text-muted-foreground opacity-75 transition hover:bg-muted hover:text-foreground group-hover:opacity-100"
+          >
+            {copied ? <Check className="size-3 text-emerald-500" /> : <Copy className="size-3" />}
+            {copied ? 'Copied' : 'Copy'}
+          </button>
         </div>
       </div>
-    </FadeContent>
+    </div>
   )
 }
 
 export default function IncidentWorkspace({
   incident,
-  theme = 'dark',
   connected,
   sidebarCollapsed,
   onSessionsChange,
@@ -281,43 +282,41 @@ export default function IncidentWorkspace({
         </div>
       )}
       {/* Top Minimal Context Bar */}
-      <header className="flex h-13 shrink-0 items-center justify-between gap-3 border-b border-border bg-[var(--bg-canvas)]/90 px-4 backdrop-blur">
+      <header className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border bg-[var(--bg-canvas)]/95 px-4 backdrop-blur">
         <div className={`flex min-w-0 items-center gap-2.5 ${sidebarCollapsed ? 'pl-9' : ''}`}>
-          <h1 className="truncate text-sm font-semibold">{incident.name}</h1>
+          <h1 className="truncate text-[13px] font-semibold tracking-tight">{incident.name}</h1>
           {verdict && (
-            <HStack gap={1.5}>
-              <ChakraBadge size="sm" variant="subtle" colorPalette={verdict.colorPalette}>
+            <div className="flex items-center gap-1.5">
+              <span className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-medium ${verdict.pill}`}>
                 {verdict.label}
                 {session.result?.suspected_origin ? ` · ${session.result.suspected_origin}` : ''}
-              </ChakraBadge>
+              </span>
               {confPct !== null && (
-                <ChakraBadge size="sm" variant="outline" colorPalette={confPct >= 80 ? 'green' : confPct >= 50 ? 'yellow' : 'red'}>
-                  <CountUp key={confPct} from={0} to={confPct} duration={0.6} trigger="load" suffix="%" />
-                </ChakraBadge>
+                <span className="tabular-nums rounded-md border border-border bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono text-[11px] font-medium text-muted-foreground">
+                  {confPct}%
+                </span>
               )}
-            </HStack>
+            </div>
           )}
           {session.files.length > 0 && (
-            <span className="hidden font-mono text-[11px] text-muted-foreground sm:inline">
+            <span className="tabular-nums hidden font-mono text-[11px] text-muted-foreground sm:inline">
               {session.files.length} file{session.files.length > 1 ? 's' : ''}
             </span>
           )}
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1">
           {!session.sample && (
-            <ClickSpark sparkColor="#34d399" sparkCount={6} sparkRadius={14}>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={session.runVerification}
-                disabled={session.verifying || session.files.length === 0}
-                className="h-8 gap-1.5 text-xs"
-              >
-                {session.verifying ? <Spinner size="xs" /> : <ShieldCheck className="size-3.5 text-emerald-400" />}
-                <span className="hidden sm:inline">{session.verifying ? 'Verifying…' : 'Verify'}</span>
-              </Button>
-            </ClickSpark>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={session.runVerification}
+              disabled={session.verifying || session.files.length === 0}
+              className="h-7 gap-1.5 text-xs"
+            >
+              {session.verifying ? <Spinner size="xs" /> : <ShieldCheck className="size-3.5 text-emerald-500" />}
+              <span className="hidden sm:inline">{session.verifying ? 'Verifying…' : 'Verify'}</span>
+            </Button>
           )}
           <Button
             variant="ghost"
@@ -390,56 +389,58 @@ export default function IncidentWorkspace({
             </div>
           )}
 
-          {/* Empty State — ChatGPT Greeting + Upload + Starter Prompts */}
+          {/* Empty State — Structured Incident Intake */}
           {session.messages.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-10 text-center">
-              <div className="mb-4 grid size-12 place-items-center rounded-2xl border border-border bg-[var(--bg-elevated)] text-emerald-400 shadow-sm">
-                <Sparkles className="size-6" />
+            <div className="mx-auto flex w-full max-w-xl flex-col py-12">
+              <div className="mb-6 flex items-start gap-3.5">
+                <div className="grid size-9 shrink-0 place-items-center rounded-lg border border-border bg-[var(--bg-surface)] text-foreground shadow-[var(--surface-shadow)]">
+                  <Terminal className="size-4" stroke={1.75} />
+                </div>
+                <div>
+                  <h2 className="text-lg font-semibold tracking-tight text-foreground">
+                    {session.sample ? 'Sample DB Pool Incident' : 'Investigate an Incident'}
+                  </h2>
+                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                    {session.files.length === 0
+                      ? 'Drop logs, JSON/CSV metrics, dependency manifests, or dashboard screenshots below to begin root cause analysis.'
+                      : 'Telemetry indexed. Ask about root causes, timelines, service dependencies, or anomalous signals.'}
+                  </p>
+                </div>
               </div>
-              <h2 className="text-2xl font-semibold tracking-tight">
-                <BlurText
-                  key={incident.id}
-                  text={session.sample ? 'Sample DB Pool Incident' : 'Investigate an Incident'}
-                  trigger="load"
-                  delay={80}
-                  animateBy="words"
-                  className="justify-center text-2xl font-semibold tracking-tight"
-                />
-              </h2>
-              <p className="mt-1.5 max-w-md text-sm text-muted-foreground">
-                {session.files.length === 0
-                  ? 'Drop logs, JSON/CSV metrics, dependency manifests, or dashboard screenshots below to begin root cause analysis.'
-                  : 'Telemetry loaded. Ask about root causes, timelines, service dependencies, or anomalies.'}
-              </p>
 
               {/* Inline Dropzone when no files yet */}
               {!session.sample && session.files.length === 0 && (
-                <SpotlightCard
-                  theme={theme}
-                  spotlightColor="rgba(16, 185, 129, 0.22)"
-                  className="mt-6 w-full max-w-lg rounded-2xl border border-dashed border-border bg-[var(--bg-surface)] p-0"
+                <div
+                  {...getRootProps()}
+                  className={`w-full cursor-pointer rounded-xl border border-dashed p-7 text-center transition-colors ${
+                    isDragActive
+                      ? 'border-emerald-500/60 bg-emerald-500/5'
+                      : 'border-border bg-[var(--bg-surface)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-elevated)]/50'
+                  }`}
                 >
-                  <div
-                    {...getRootProps()}
-                    className={`w-full cursor-pointer rounded-2xl p-6 transition-colors ${
-                      isDragActive ? 'bg-emerald-500/10' : 'hover:bg-white/[0.02]'
-                    }`}
-                  >
-                    <input {...getInputProps()} />
-                    <div className="flex flex-col items-center gap-2 text-xs text-muted-foreground">
-                      {session.uploading ? <Spinner size="sm" /> : <Upload className="size-5 text-foreground" />}
-                      <span className="font-medium text-foreground">
-                        {session.uploading ? 'Ingesting telemetry…' : 'Drag & drop telemetry files, or click to browse'}
-                      </span>
-                      <span>Supports .log, .txt, .json, .csv, .png, .jpg</span>
+                  <input {...getInputProps()} />
+                  <div className="flex flex-col items-center gap-2 text-xs text-muted-foreground">
+                    {session.uploading ? <Spinner size="sm" /> : <Upload className="size-5 text-muted-foreground" />}
+                    <span className="font-medium text-foreground">
+                      {session.uploading ? 'Ingesting telemetry…' : 'Drop telemetry files here, or click to browse'}
+                    </span>
+                    <div className="mt-1 flex flex-wrap items-center justify-center gap-1.5">
+                      {['.log', '.txt', '.json', '.csv', '.png', '.jpg'].map((ext) => (
+                        <span
+                          key={ext}
+                          className="rounded border border-border bg-[var(--bg-canvas)] px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
+                        >
+                          {ext}
+                        </span>
+                      ))}
                     </div>
                   </div>
-                </SpotlightCard>
+                </div>
               )}
 
-              {/* Starter Prompt Chips */}
+              {/* Starter Prompt Grid */}
               {(session.files.length > 0 || session.sample) && (
-                <div className="mt-7 grid w-full max-w-xl grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {(session.sample
                     ? samplePrompts
                     : [
@@ -449,21 +450,20 @@ export default function IncidentWorkspace({
                         { topic: 'Verification', label: 'Are there any contradicting signals?' },
                       ]
                   ).slice(0, 4).map((prompt) => (
-                    <SpotlightCard
+                    <button
                       key={prompt.label}
-                      theme={theme}
-                      spotlightColor="rgba(56, 189, 248, 0.2)"
-                      className="rounded-xl border border-border bg-[var(--bg-surface)] p-0"
+                      type="button"
+                      onClick={() => session.sendQuestion(prompt.label)}
+                      className="group flex items-center justify-between gap-3 rounded-xl border border-border bg-[var(--bg-surface)] px-3.5 py-3 text-left shadow-[var(--surface-shadow)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-elevated)]/70"
                     >
-                      <button
-                        type="button"
-                        onClick={() => session.sendQuestion(prompt.label)}
-                        className="w-full rounded-xl px-3.5 py-2.5 text-left transition"
-                      >
-                        <div className="text-[11px] font-medium text-muted-foreground">{prompt.topic}</div>
-                        <div className="mt-0.5 text-xs text-foreground">{prompt.label}</div>
-                      </button>
-                    </SpotlightCard>
+                      <div className="min-w-0">
+                        <div className="font-mono text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                          {prompt.topic}
+                        </div>
+                        <div className="mt-0.5 text-xs font-medium text-foreground">{prompt.label}</div>
+                      </div>
+                      <ArrowRight className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
+                    </button>
                   ))}
                 </div>
               )}
@@ -474,7 +474,7 @@ export default function IncidentWorkspace({
                 if (turn.role === 'user') {
                   return (
                     <div key={idx} className="flex justify-end">
-                      <div className="max-w-[80%] rounded-2xl bg-[var(--user-bubble)] px-4 py-2.5 text-[15px] leading-relaxed text-[var(--fg-primary)]">
+                      <div className="max-w-[80%] rounded-2xl bg-[var(--user-bubble)] px-4 py-2.5 text-[14px] leading-relaxed text-[var(--fg-primary)]">
                         {turn.content}
                       </div>
                     </div>
@@ -490,54 +490,37 @@ export default function IncidentWorkspace({
               })}
 
               {!session.asking && session.messages[session.messages.length - 1]?.role === 'assistant' && (
-                <FadeContent trigger="mount" duration={0.3} y={6}>
-                  <div className="flex flex-wrap items-center gap-2 pl-10 pt-1">
-                    {(session.result?.decision === 'supported'
-                      ? [
-                          { label: 'Which services were affected?', run: () => session.sendQuestion('Which services were affected?') },
-                          { label: 'Draft an incident handoff', run: () => session.sendQuestion('Draft an incident handoff.') },
-                          { label: 'Open Causal Ranking', run: () => openInspector('causal') },
-                        ]
-                      : [
-                          { label: 'What telemetry is missing?', run: () => session.sendQuestion('What telemetry is missing to confirm the root cause?') },
-                          { label: 'Inspect Hypothesis Checks', run: () => openInspector('hypotheses') },
-                          { label: 'Open Causal Ranking', run: () => openInspector('causal') },
-                        ]
-                    ).map((chip) => (
-                      <GlareHover
-                        key={chip.label}
-                        borderRadius="9999px"
-                        background="var(--bg-surface)"
-                        borderColor="var(--border-subtle)"
-                        glareColor="#38bdf8"
-                        glareOpacity={0.22}
-                        className="inline-block"
-                      >
-                        <button
-                          type="button"
-                          onClick={chip.run}
-                          className="px-3 py-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
-                        >
-                          {chip.label}
-                        </button>
-                      </GlareHover>
-                    ))}
-                  </div>
-                </FadeContent>
+                <div className="flex flex-wrap items-center gap-1.5 pl-0 pt-1 sm:pl-10">
+                  {(session.result?.decision === 'supported'
+                    ? [
+                        { label: 'Which services were affected?', run: () => session.sendQuestion('Which services were affected?') },
+                        { label: 'Draft an incident handoff', run: () => session.sendQuestion('Draft an incident handoff.') },
+                        { label: 'Open Causal Ranking', run: () => openInspector('causal') },
+                      ]
+                    : [
+                        { label: 'What telemetry is missing?', run: () => session.sendQuestion('What telemetry is missing to confirm the root cause?') },
+                        { label: 'Inspect Hypothesis Checks', run: () => openInspector('hypotheses') },
+                        { label: 'Open Causal Ranking', run: () => openInspector('causal') },
+                      ]
+                  ).map((chip) => (
+                    <button
+                      key={chip.label}
+                      type="button"
+                      onClick={chip.run}
+                      className="rounded-full border border-border bg-[var(--bg-surface)] px-3 py-1 text-xs text-muted-foreground transition-colors hover:border-[var(--border-strong)] hover:text-foreground"
+                    >
+                      {chip.label}
+                    </button>
+                  ))}
+                </div>
               )}
 
               {session.asking && (
-                <div className="flex items-center gap-3 py-2 text-sm text-muted-foreground">
+                <div className="flex items-center gap-3 py-2 text-xs text-muted-foreground">
                   <div className="grid size-7 place-items-center rounded-full border border-border bg-[var(--bg-elevated)]">
                     <Spinner size="xs" />
                   </div>
-                  <ShinyText
-                    text="Verifying observations & synthesizing reply…"
-                    color="#71717a"
-                    shineColor="#e4e4e7"
-                    speed={1.8}
-                    className="text-sm"
-                  />
+                  <span>Verifying observations &amp; synthesizing reply…</span>
                 </div>
               )}
             </div>
@@ -566,17 +549,10 @@ export default function IncidentWorkspace({
         </div>
       )}
 
-      {/* Bottom Floating Pill Composer */}
+      {/* Bottom Composer */}
       <div className="shrink-0 px-4 pb-4 pt-1">
         <div className="mx-auto w-full max-w-3xl">
-          <BorderGlow
-            borderRadius={18}
-            glowRadius={24}
-            glowIntensity={0.65}
-            backgroundColor={theme === 'light' ? '#ffffff' : '#18191e'}
-            colors={['#10b981', '#38bdf8', '#818cf8']}
-            fillOpacity={0.25}
-          >
+          <div className="rounded-xl border border-border bg-[var(--bg-surface)] shadow-[var(--surface-shadow)] transition-colors focus-within:border-[var(--border-strong)]">
             <form onSubmit={handleSubmit} className="flex w-full items-end gap-2 px-2.5 py-2">
               {!session.sample && (
                 <>
@@ -599,7 +575,7 @@ export default function IncidentWorkspace({
                     disabled={session.uploading}
                     title="Attach telemetry files"
                     aria-label="Attach telemetry files"
-                    className="size-8 shrink-0 rounded-xl text-muted-foreground hover:text-foreground"
+                    className="size-8 shrink-0 rounded-lg text-muted-foreground hover:text-foreground"
                   >
                     {session.uploading ? <Spinner size="xs" /> : <Paperclip className="size-4" />}
                   </Button>
@@ -611,25 +587,24 @@ export default function IncidentWorkspace({
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder={session.sample ? 'Ask a question about the sample incident…' : 'Message LogMind-X about this incident…'}
+                placeholder={session.sample ? 'Ask a question about the sample incident…' : 'Ask LogMind about root causes, timelines, or services…'}
                 className="max-h-40 min-w-0 flex-1 resize-none bg-transparent py-1.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
               />
 
-              <div className="ml-auto shrink-0">
-                <ClickSpark sparkColor="#38bdf8" sparkCount={8} sparkRadius={16}>
-                  <Button
-                    type="submit"
-                    size="icon"
-                    disabled={!draft.trim() || session.asking}
-                    aria-label="Send message"
-                    className="size-8 rounded-xl bg-foreground text-background hover:opacity-90 disabled:opacity-35"
-                  >
-                    <ArrowUp className="size-4" />
-                  </Button>
-                </ClickSpark>
+              <div className="ml-auto flex shrink-0 items-center gap-2">
+                <span className="hidden font-mono text-[10px] text-muted-foreground sm:inline">Enter ↵</span>
+                <Button
+                  type="submit"
+                  size="icon"
+                  disabled={!draft.trim() || session.asking}
+                  aria-label="Send message"
+                  className="size-8 rounded-lg bg-foreground text-background hover:opacity-90 disabled:opacity-30"
+                >
+                  <ArrowUp className="size-4" />
+                </Button>
               </div>
             </form>
-          </BorderGlow>
+          </div>
         </div>
       </div>
 

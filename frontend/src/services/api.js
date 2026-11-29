@@ -12,7 +12,7 @@ const BASE_URL = import.meta.env.VITE_BACKEND_URL
 const client = axios.create({ baseURL: BASE_URL, timeout: 120_000 })
 
 // ── Health & System Pages ─────────────────────────────────────────────────────
-export const checkHealth = async () => (await client.get('/health', { timeout: 5000 })).data
+export const checkHealth = async () => (await client.get('/health', { timeout: 10000 })).data
 export const getDashboard = async () => (await client.get('/dashboard')).data
 export const getBenchmarks = async () => (await client.get('/benchmarks')).data
 export const getSettings = async () => (await client.get('/settings')).data

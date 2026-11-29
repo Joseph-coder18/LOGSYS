@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from api.routes import router
 from services.graph_store import load_graph
+from services.supabase_client import is_supabase_enabled
 
 # ---------------------------------------------------------------------------
 # Logging
@@ -28,6 +29,7 @@ logger = logging.getLogger("logmind")
 async def lifespan(app: FastAPI):
     """Load persisted graph on startup; clean up on shutdown."""
     logger.info("LogMind backend starting …")
+    logger.info("Storage backend: %s", "Supabase" if is_supabase_enabled() else "Local disk")
     load_graph()          # rehydrate NetworkX graph from disk (no-op if missing)
     yield
     logger.info("LogMind backend shutting down.")

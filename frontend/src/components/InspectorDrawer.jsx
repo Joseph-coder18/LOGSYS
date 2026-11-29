@@ -1,16 +1,10 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import {
-  Badge as ChakraBadge,
-  DataList,
-  EmptyState,
-  Progress,
-  SimpleGrid,
-  Stat,
-} from '@chakra-ui/react'
-import {
   IconArrowLeft,
   IconChartLine,
+  IconCheck,
   IconClock,
+  IconCopy,
   IconFileText,
   IconGitFork,
   IconLayoutSidebarRightCollapse,
@@ -26,9 +20,6 @@ import { Sheet, SheetContent } from '@/components/ui/sheet'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Card, Skeleton } from '@/components/ui/surfaces'
 import { suggestRemediation } from '@/services/api'
-import AnimatedContent from './AnimatedContent'
-import CountUp from './CountUp'
-import FadeContent from './FadeContent'
 import HypothesisList from './HypothesisList'
 import InvestigationTrace from './InvestigationTrace'
 import MetricSparklines from './MetricSparklines'
@@ -39,18 +30,14 @@ const InvestigationGraph = lazy(() => import('./InvestigationGraph'))
 
 function SidebarEmpty({ icon: Icon, title, description, action }) {
   return (
-    <EmptyState.Root size="sm" className="rounded-xl border border-dashed border-border bg-[var(--bg-surface)] py-6">
-      <EmptyState.Content>
-        <EmptyState.Indicator className="text-muted-foreground">
-          <Icon className="size-6" stroke={1.5} />
-        </EmptyState.Indicator>
-        <div className="space-y-1 text-center">
-          <EmptyState.Title className="text-xs font-semibold text-foreground">{title}</EmptyState.Title>
-          <EmptyState.Description className="text-[11px] text-muted-foreground">{description}</EmptyState.Description>
-        </div>
-        {action}
-      </EmptyState.Content>
-    </EmptyState.Root>
+    <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-[var(--bg-surface)] px-4 py-7 text-center">
+      <Icon className="size-5 text-muted-foreground" stroke={1.5} />
+      <div className="space-y-0.5">
+        <div className="text-xs font-semibold text-foreground">{title}</div>
+        <p className="max-w-xs text-[11px] leading-relaxed text-muted-foreground">{description}</p>
+      </div>
+      {action && <div className="pt-1">{action}</div>}
+    </div>
   )
 }
 
@@ -58,26 +45,23 @@ function TelemetryKpiStrip({ overview, filesCount }) {
   const counts = overview?.counts || {}
   const stats = [
     { label: 'Events', value: counts.all ?? filesCount, accent: 'text-foreground' },
-    { label: 'Anomalies', value: counts.anomalies ?? 0, accent: 'text-amber-400' },
-    { label: 'Errors', value: counts.errors ?? 0, accent: 'text-rose-400' },
-    { label: 'Services', value: overview?.services?.length ?? 0, accent: 'text-sky-400' },
+    { label: 'Anomalies', value: counts.anomalies ?? 0, accent: 'text-amber-500' },
+    { label: 'Errors', value: counts.errors ?? 0, accent: 'text-rose-500' },
+    { label: 'Services', value: overview?.services?.length ?? 0, accent: 'text-sky-500' },
   ]
   return (
-    <SimpleGrid columns={4} gap={2} className="mb-3">
+    <div className="mb-3 grid grid-cols-4 divide-x divide-border overflow-hidden rounded-lg border border-border bg-[var(--bg-surface)] shadow-[var(--surface-shadow)]">
       {stats.map((item) => (
-        <Stat.Root
-          key={item.label}
-          className="rounded-lg border border-border bg-[var(--bg-surface)] px-2.5 py-2"
-        >
-          <Stat.Label className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+        <div key={item.label} className="px-2.5 py-2">
+          <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
             {item.label}
-          </Stat.Label>
-          <Stat.ValueText className={`mt-0.5 font-mono text-base font-semibold ${item.accent}`}>
+          </div>
+          <div className={`tabular-nums mt-0.5 font-mono text-sm font-semibold ${item.accent}`}>
             {item.value}
-          </Stat.ValueText>
-        </Stat.Root>
+          </div>
+        </div>
       ))}
-    </SimpleGrid>
+    </div>
   )
 }
 
@@ -90,10 +74,12 @@ export function InspectorPanel({
 }) {
   const [remediation, setRemediation] = useState(null)
   const [remediating, setRemediating] = useState(false)
+  const [copiedExcerpt, setCopiedExcerpt] = useState(false)
 
   useEffect(() => {
     setRemediation(null)
   }, [incident.id])
+
   const {
     sourceSheet,
     setSourceSheet,
@@ -123,12 +109,22 @@ export function InspectorPanel({
     }
   }
 
+  async function copyExcerpt(text) {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopiedExcerpt(true)
+      setTimeout(() => setCopiedExcerpt(false), 1600)
+    } catch {
+      // ignore clipboard restrictions
+    }
+  }
+
   const evidenceCount = result?.evidence?.length || 0
   const checksCount = result?.hypotheses?.length || 0
   const rankingCount = causalCandidates.length
 
   return (
-    <div>
+    <div className="min-w-0">
       <TelemetryKpiStrip overview={overview} filesCount={files.length} />
 
       <Tabs value={activeTab} onValueChange={onTabChange}>
@@ -136,7 +132,7 @@ export function InspectorPanel({
           <TabsTrigger value="source">
             <IconFileText stroke={1.75} />
             <span>Sources</span>
-            {evidenceCount > 0 && <span className="font-mono text-[10px] opacity-70">{evidenceCount}</span>}
+            {evidenceCount > 0 && <span className="tabular-nums font-mono text-[10px] opacity-65">{evidenceCount}</span>}
           </TabsTrigger>
           <TabsTrigger value="graph">
             <IconGitFork stroke={1.75} />
@@ -153,12 +149,12 @@ export function InspectorPanel({
           <TabsTrigger value="hypotheses">
             <IconShieldCheck stroke={1.75} />
             <span>Checks</span>
-            {checksCount > 0 && <span className="font-mono text-[10px] opacity-70">{checksCount}</span>}
+            {checksCount > 0 && <span className="tabular-nums font-mono text-[10px] opacity-65">{checksCount}</span>}
           </TabsTrigger>
           <TabsTrigger value="causal">
             <IconNetwork stroke={1.75} />
             <span>Ranking</span>
-            {rankingCount > 0 && <span className="font-mono text-[10px] opacity-70">{rankingCount}</span>}
+            {rankingCount > 0 && <span className="tabular-nums font-mono text-[10px] opacity-65">{rankingCount}</span>}
           </TabsTrigger>
           <TabsTrigger value="trace">
             <IconListCheck stroke={1.75} />
@@ -168,12 +164,14 @@ export function InspectorPanel({
 
         {/* Sources & Evidence Tab */}
         <TabsContent value="source" className="space-y-4">
-          {sourceSheet.loading && <Skeleton className="h-32 w-full" />}
-          {sourceSheet.error && <p className="text-xs text-rose-400">{sourceSheet.error}</p>}
+          {sourceSheet.loading && <Skeleton className="h-32 w-full rounded-xl" />}
+          {sourceSheet.error && <p className="text-xs text-rose-500">{sourceSheet.error}</p>}
           {sourceSheet.observation && (
-            <Card className="space-y-3 border-sky-500/30 p-3.5">
+            <Card className="space-y-3 border-sky-500/30 p-3.5 shadow-[var(--surface-shadow)]">
               <div className="flex items-center justify-between gap-2">
-                <ChakraBadge size="sm" colorPalette="blue">{sourceSheet.observation.modality}</ChakraBadge>
+                <span className="rounded border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 font-mono text-[10px] font-medium uppercase text-sky-500">
+                  {sourceSheet.observation.modality}
+                </span>
                 <Button
                   size="sm"
                   variant="ghost"
@@ -183,35 +181,44 @@ export function InspectorPanel({
                   <IconArrowLeft className="size-3" /> All sources
                 </Button>
               </div>
-              <DataList.Root orientation="horizontal" size="sm" className="text-xs">
-                <DataList.Item>
-                  <DataList.ItemLabel className="text-muted-foreground">Service</DataList.ItemLabel>
-                  <DataList.ItemValue className="font-mono">{sourceSheet.observation.service || 'unknown'}</DataList.ItemValue>
-                </DataList.Item>
-                <DataList.Item>
-                  <DataList.ItemLabel className="text-muted-foreground">Source</DataList.ItemLabel>
-                  <DataList.ItemValue className="font-mono">{sourceSheet.observation.source_file}</DataList.ItemValue>
-                </DataList.Item>
+              <dl className="grid grid-cols-[80px_1fr] gap-x-2 gap-y-1.5 text-xs">
+                <dt className="text-muted-foreground">Service</dt>
+                <dd className="min-w-0 truncate font-mono text-foreground">{sourceSheet.observation.service || 'unknown'}</dd>
+                <dt className="text-muted-foreground">Source</dt>
+                <dd className="min-w-0 break-all font-mono text-foreground">{sourceSheet.observation.source_file}</dd>
                 {sourceSheet.observation.timestamp && (
-                  <DataList.Item>
-                    <DataList.ItemLabel className="text-muted-foreground">Timestamp</DataList.ItemLabel>
-                    <DataList.ItemValue className="font-mono">{sourceSheet.observation.timestamp}</DataList.ItemValue>
-                  </DataList.Item>
+                  <>
+                    <dt className="text-muted-foreground">Timestamp</dt>
+                    <dd className="tabular-nums min-w-0 truncate font-mono text-foreground">{sourceSheet.observation.timestamp}</dd>
+                  </>
                 )}
-              </DataList.Root>
-              <p className="text-sm font-medium">{sourceSheet.observation.summary}</p>
+              </dl>
+              <p className="text-xs font-medium leading-relaxed text-foreground">{sourceSheet.observation.summary}</p>
               {sourceSheet.observation.excerpt && (
-                <pre className="max-h-64 overflow-auto rounded-lg bg-[var(--bg-canvas)] p-2.5 font-mono text-xs leading-relaxed">
-                  {sourceSheet.observation.excerpt}
-                </pre>
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => copyExcerpt(sourceSheet.observation.excerpt)}
+                    className="absolute top-2 right-2 inline-flex items-center gap-1 rounded border border-border bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] text-muted-foreground hover:text-foreground"
+                  >
+                    {copiedExcerpt ? <IconCheck className="size-3 text-emerald-500" /> : <IconCopy className="size-3" />}
+                    {copiedExcerpt ? 'Copied' : 'Copy'}
+                  </button>
+                  <pre className="max-h-64 overflow-auto rounded-lg border border-border bg-[var(--bg-canvas)] p-2.5 pr-16 font-mono text-[11px] leading-relaxed text-foreground">
+                    {sourceSheet.observation.excerpt}
+                  </pre>
+                </div>
               )}
             </Card>
           )}
 
           <div className="space-y-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Uploaded Files ({files.length})
-            </h3>
+            <div className="flex items-center justify-between">
+              <h3 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Uploaded Files
+              </h3>
+              <span className="tabular-nums font-mono text-[10px] text-muted-foreground">{files.length}</span>
+            </div>
             {files.length === 0 ? (
               <SidebarEmpty
                 icon={IconFileText}
@@ -223,10 +230,10 @@ export function InspectorPanel({
                 {files.map((file) => (
                   <span
                     key={file}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-border bg-[var(--bg-surface)] px-2.5 py-1 font-mono text-[11px]"
+                    className="inline-flex max-w-full items-center gap-1.5 truncate rounded-md border border-border bg-[var(--bg-surface)] px-2.5 py-1 font-mono text-[11px] text-foreground"
                   >
-                    <IconFileText className="size-3 text-sky-400" />
-                    {file}
+                    <IconFileText className="size-3 shrink-0 text-muted-foreground" />
+                    <span className="truncate">{file}</span>
                   </span>
                 ))}
               </div>
@@ -234,9 +241,12 @@ export function InspectorPanel({
           </div>
 
           <div className="space-y-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Verified Evidence ({evidenceCount})
-            </h3>
+            <div className="flex items-center justify-between">
+              <h3 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Verified Evidence
+              </h3>
+              <span className="tabular-nums font-mono text-[10px] text-muted-foreground">{evidenceCount}</span>
+            </div>
             {!evidenceCount ? (
               <SidebarEmpty
                 icon={IconShieldCheck}
@@ -244,7 +254,7 @@ export function InspectorPanel({
                 description="Run verification to link causal observations across modalities."
                 action={
                   !sample && files.length > 0 && (
-                    <Button size="sm" onClick={session.runVerification} disabled={session.verifying}>
+                    <Button size="sm" onClick={session.runVerification} disabled={session.verifying} className="h-7 text-xs">
                       {session.verifying ? 'Verifying…' : 'Run verification'}
                     </Button>
                   )
@@ -253,22 +263,24 @@ export function InspectorPanel({
             ) : (
               <div className="space-y-2">
                 {result.evidence.map((ev, idx) => (
-                  <Card key={ev.observation_id || idx} className="space-y-1.5 p-3">
+                  <Card key={ev.observation_id || idx} className="space-y-1.5 p-3 shadow-[var(--surface-shadow)]">
                     <div className="flex items-center justify-between gap-2">
-                      <ChakraBadge size="sm" colorPalette="purple">{ev.type}</ChakraBadge>
-                      <span className="font-mono text-[11px] text-muted-foreground">
+                      <span className="rounded border border-border bg-[var(--bg-canvas)] px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase text-foreground">
+                        {ev.type}
+                      </span>
+                      <span className="truncate font-mono text-[11px] text-muted-foreground">
                         {ev.source}{ev.source_position ? ` · #${ev.source_position}` : ''}
                       </span>
                     </div>
                     {ev.why && <p className="text-xs text-muted-foreground">{ev.why}</p>}
-                    <pre className="whitespace-pre-wrap rounded bg-[var(--bg-canvas)] p-2 font-mono text-[11px]">
+                    <pre className="max-h-36 overflow-auto whitespace-pre-wrap break-words rounded-md border border-border bg-[var(--bg-canvas)] p-2 font-mono text-[11px]">
                       {ev.snippet}
                     </pre>
                     {ev.observation_id && (
                       <Button
                         size="sm"
                         variant="ghost"
-                        className="h-6 px-2 text-[11px] text-sky-400"
+                        className="h-6 px-1.5 text-[11px] text-sky-500"
                         onClick={() => openCitation({ observation_id: ev.observation_id, label: ev.source })}
                       >
                         Inspect full record
@@ -283,7 +295,7 @@ export function InspectorPanel({
 
         {/* Interactive Knowledge Graph Tab */}
         <TabsContent value="graph">
-          <Suspense fallback={<Skeleton className="h-64 w-full" />}>
+          <Suspense fallback={<Skeleton className="h-64 w-full rounded-xl" />}>
             <InvestigationGraph
               graph={graph}
               sessionId={sample ? null : incident.id}
@@ -300,9 +312,7 @@ export function InspectorPanel({
 
         {/* Metric Sparklines Tab */}
         <TabsContent value="metrics">
-          <AnimatedContent trigger="mount" distance={16} duration={0.3}>
-            <MetricSparklines observations={timeline.observations || []} />
-          </AnimatedContent>
+          <MetricSparklines observations={timeline.observations || []} />
         </TabsContent>
 
         {/* Timeline Tab */}
@@ -318,7 +328,7 @@ export function InspectorPanel({
             }}
           />
           {session.timelineError && (
-            <p className="text-xs text-rose-400">{session.timelineError}</p>
+            <p className="text-xs text-rose-500">{session.timelineError}</p>
           )}
           {timeline.observations?.length ? (
             <>
@@ -361,7 +371,7 @@ export function InspectorPanel({
               description="Run verification to evaluate pool, CPU, memory, queue, and 5xx hypotheses."
               action={
                 !sample && files.length > 0 && (
-                  <Button size="sm" onClick={session.runVerification} disabled={session.verifying}>
+                  <Button size="sm" onClick={session.runVerification} disabled={session.verifying} className="h-7 text-xs">
                     {session.verifying ? 'Verifying…' : 'Run verification now'}
                   </Button>
                 )
@@ -379,76 +389,108 @@ export function InspectorPanel({
               description="Upload service telemetry to score candidate origins by temporal onset and graph topology."
             />
           ) : (
-            causalCandidates.map((cand, index) => (
-              <FadeContent key={cand.service} trigger="mount" duration={0.3} delay={index * 0.05} y={6}>
-                <Card className="space-y-2.5 p-3.5">
+            causalCandidates.map((cand, index) => {
+              const scorePct = Math.round((cand.score || 0) * 100)
+              return (
+                <Card key={cand.service} className="space-y-2.5 p-3.5 shadow-[var(--surface-shadow)]">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-xs text-muted-foreground">#{index + 1}</span>
-                      <span className="text-sm font-semibold">{cand.service}</span>
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="tabular-nums rounded border border-border bg-[var(--bg-canvas)] px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted-foreground">
+                        #{index + 1}
+                      </span>
+                      <span className="truncate font-mono text-xs font-semibold text-foreground">{cand.service}</span>
                     </div>
-                    <ChakraBadge size="sm" colorPalette={index === 0 ? 'green' : 'gray'}>
-                      Score <CountUp key={cand.score} from={0} to={Math.round(cand.score * 100)} duration={0.6} trigger="load" suffix="%" />
-                    </ChakraBadge>
+                    <span className={`tabular-nums shrink-0 rounded-md border px-2 py-0.5 font-mono text-[11px] font-medium ${
+                      index === 0
+                        ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-500'
+                        : 'border-border bg-[var(--bg-canvas)] text-muted-foreground'
+                    }`}>
+                      {scorePct}%
+                    </span>
                   </div>
-                  <Progress.Root value={Math.round(cand.score * 100)} size="xs" colorPalette={index === 0 ? 'green' : 'blue'}>
-                    <Progress.Track>
-                      <Progress.Range />
-                    </Progress.Track>
-                  </Progress.Root>
-                  <div className="grid grid-cols-3 gap-2 font-mono text-[11px] text-muted-foreground">
-                    <span>Temporal: {cand.temporal_score.toFixed(2)}</span>
-                    <span>Upstream: {cand.upstream_score.toFixed(2)}</span>
-                    <span>Modal: {cand.modal_score.toFixed(2)}</span>
+
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-muted)]">
+                    <div
+                      className={`h-full rounded-full ${index === 0 ? 'bg-emerald-500' : 'bg-sky-500'}`}
+                      style={{ width: `${scorePct}%` }}
+                    />
                   </div>
+
+                  <div className="grid grid-cols-3 divide-x divide-border rounded-md border border-border bg-[var(--bg-canvas)] text-center font-mono text-[10px]">
+                    <div className="px-1.5 py-1">
+                      <div className="text-muted-foreground">Temporal</div>
+                      <div className="tabular-nums font-semibold text-foreground">{cand.temporal_score.toFixed(2)}</div>
+                    </div>
+                    <div className="px-1.5 py-1">
+                      <div className="text-muted-foreground">Upstream</div>
+                      <div className="tabular-nums font-semibold text-foreground">{cand.upstream_score.toFixed(2)}</div>
+                    </div>
+                    <div className="px-1.5 py-1">
+                      <div className="text-muted-foreground">Modal</div>
+                      <div className="tabular-nums font-semibold text-foreground">{cand.modal_score.toFixed(2)}</div>
+                    </div>
+                  </div>
+
                   {cand.downstream_affected?.length > 0 && (
-                    <div className="text-xs text-muted-foreground">
-                      Blast radius: <span className="text-foreground">{cand.downstream_affected.join(', ')}</span>
+                    <div className="flex flex-wrap items-center gap-1 text-[11px] text-muted-foreground">
+                      <span>Blast radius:</span>
+                      {cand.downstream_affected.map((svc) => (
+                        <span key={svc} className="rounded border border-border bg-[var(--bg-canvas)] px-1.5 py-0.5 font-mono text-[10px] text-foreground">
+                          {svc}
+                        </span>
+                      ))}
                     </div>
                   )}
+
                   {!sample && index === 0 && (
                     <Button
                       size="sm"
                       variant="outline"
                       onClick={() => runRemediation(cand.service)}
                       disabled={remediating}
-                      className="h-7 gap-1.5 text-xs"
+                      className="h-7 w-full gap-1.5 text-xs"
                     >
-                      <IconTool className="size-3" />
+                      <IconTool className="size-3.5" />
                       {remediating ? 'Simulating…' : 'Simulate counterfactual fix'}
                     </Button>
                   )}
                 </Card>
-              </FadeContent>
-            ))
+              )
+            })
           )}
 
           {remediation && (
-            <Card className="space-y-2.5 border-emerald-500/30 bg-emerald-500/5 p-3.5 text-xs">
+            <Card className="space-y-2.5 border-emerald-500/30 bg-emerald-500/5 p-3.5 text-xs shadow-[var(--surface-shadow)]">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-semibold text-emerald-400">
+                <span className="font-semibold text-emerald-500">
                   Simulated Remediation ({remediation.causal_node_id})
                 </span>
-                <ChakraBadge size="sm" colorPalette="green">
+                <span className="tabular-nums rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-medium text-emerald-500">
                   Symptoms: {remediation.symptom_before ?? 0} → {remediation.symptom_after ?? 0}
-                </ChakraBadge>
+                </span>
               </div>
               {!remediation.actions?.length ? (
                 <p className="text-muted-foreground">No simulated actions returned for this node.</p>
               ) : (
                 <div className="space-y-2">
                   {remediation.actions.map((act, i) => (
-                    <div key={act.id || i} className="space-y-1 rounded-md border border-border bg-[var(--bg-surface)] p-2.5">
+                    <div key={act.id || i} className="space-y-1 rounded-lg border border-border bg-[var(--bg-surface)] p-2.5">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <ChakraBadge size="sm" colorPalette="blue">{act.action_type}</ChakraBadge>
-                        {act.reversible && <ChakraBadge size="sm" colorPalette="green">Reversible</ChakraBadge>}
-                        <span className="ml-auto font-mono text-[11px] text-muted-foreground">
+                        <span className="rounded border border-sky-500/30 bg-sky-500/10 px-1.5 py-0.5 font-mono text-[10px] font-medium text-sky-500">
+                          {act.action_type}
+                        </span>
+                        {act.reversible && (
+                          <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-500">
+                            Reversible
+                          </span>
+                        )}
+                        <span className="tabular-nums ml-auto font-mono text-[10px] text-muted-foreground">
                           {Math.round((act.confidence || 0) * 100)}% impact
                         </span>
                       </div>
                       <p className="font-medium text-foreground">{act.description}</p>
                       {act.expected_signal_change && (
-                        <p className="text-[11px] text-emerald-400">Expected: {act.expected_signal_change}</p>
+                        <p className="text-[11px] text-emerald-500">Expected: {act.expected_signal_change}</p>
                       )}
                       {act.rollback_plan && (
                         <p className="text-[11px] text-muted-foreground">Rollback: {act.rollback_plan}</p>
@@ -497,7 +539,7 @@ export function DockedInspector({
 }) {
   const [width, setWidth] = useState(() => {
     const saved = Number(localStorage.getItem('logmind-inspector-width'))
-    return Number.isFinite(saved) && saved >= 380 && saved <= 680 ? saved : 460
+    return Number.isFinite(saved) && saved >= 360 && saved <= 640 ? saved : 440
   })
 
   useEffect(() => {
@@ -508,8 +550,9 @@ export function DockedInspector({
     event.preventDefault()
     const startX = event.clientX
     const startWidth = width
+    const maxAllowed = Math.min(640, Math.floor(window.innerWidth * 0.44))
     function onMove(moveEvent) {
-      const next = Math.min(680, Math.max(380, startWidth + (startX - moveEvent.clientX)))
+      const next = Math.min(maxAllowed, Math.max(360, startWidth + (startX - moveEvent.clientX)))
       setWidth(next)
     }
     function onUp() {
@@ -522,32 +565,34 @@ export function DockedInspector({
 
   return (
     <aside
-      style={{ width: `${width}px` }}
+      style={{ width: `${width}px`, maxWidth: '44vw' }}
       className="relative hidden h-full shrink-0 flex-col border-l border-border bg-[var(--bg-sidebar)] lg:flex"
     >
-      {/* Drag-resize handle on left edge */}
+      {/* Drag-resize handle on left edge (double-click to reset) */}
       <div
         role="separator"
         aria-orientation="vertical"
         aria-label="Resize inspector"
+        title="Drag to resize · Double-click to reset"
         onMouseDown={startResize}
+        onDoubleClick={() => setWidth(440)}
         className="absolute inset-y-0 -left-1 z-10 w-2 cursor-col-resize transition-colors hover:bg-sky-500/30"
       />
-      <div className="flex h-13 shrink-0 items-center justify-between gap-2 border-b border-border px-4">
+      <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border px-4">
         <div className="min-w-0">
-          <h2 className="truncate text-sm font-semibold">Canvas Inspector</h2>
-          <p className="truncate font-mono text-[11px] text-muted-foreground">
+          <h2 className="truncate text-[13px] font-semibold tracking-tight">Inspector</h2>
+          <p className="truncate font-mono text-[10px] text-muted-foreground">
             {incident.name} · {session.files.length} files
           </p>
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1">
           <Button
             variant="ghost"
             size="icon"
             onClick={onUndock}
             title="Switch to overlay drawer"
             aria-label="Undock inspector"
-            className="size-8 text-muted-foreground hover:text-foreground"
+            className="size-7 text-muted-foreground hover:text-foreground"
           >
             <IconLayoutSidebarRightCollapse className="size-4" stroke={1.75} />
           </Button>
@@ -556,13 +601,13 @@ export function DockedInspector({
             size="icon"
             onClick={onClose}
             aria-label="Close inspector"
-            className="size-8 text-muted-foreground hover:text-foreground"
+            className="size-7 text-muted-foreground hover:text-foreground"
           >
             <IconX className="size-4" stroke={1.75} />
           </Button>
         </div>
       </div>
-      <div className="flex-1 overflow-y-auto p-4">
+      <div className="subtle-scroll flex-1 overflow-x-hidden overflow-y-auto p-4">
         <InspectorPanel
           activeTab={activeTab}
           onTabChange={onTabChange}
@@ -587,20 +632,21 @@ export default function InspectorDrawer({
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
-        title="Investigation Inspector"
+        title="Inspector"
         subtitle={`${incident.name} · ${session.files.length} files`}
-      >
-        <div className="mb-3 hidden justify-end lg:flex">
+        headerActions={
           <Button
             variant="ghost"
-            size="sm"
+            size="icon"
             onClick={onDock}
-            className="h-7 gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+            title="Dock side-by-side"
+            aria-label="Dock side-by-side"
+            className="hidden size-7 text-muted-foreground hover:text-foreground lg:inline-flex"
           >
-            <IconLayoutSidebarRightExpand className="size-3.5" stroke={1.75} />
-            Dock side-by-side
+            <IconLayoutSidebarRightExpand className="size-4" stroke={1.75} />
           </Button>
-        </div>
+        }
+      >
         <InspectorPanel
           activeTab={activeTab}
           onTabChange={onTabChange}

@@ -81,7 +81,9 @@ def save_dependencies(session_dir: Path, document: dict, filename: str) -> None:
         seen.add(pair)
         rows.append((*pair, filename, position))
 
-    with closing(sqlite3.connect(database_path(session_dir))) as db, db:
+    path = database_path(session_dir)
+    session_dir.mkdir(parents=True, exist_ok=True)
+    with closing(sqlite3.connect(path)) as db, db:
         db.execute("""
             CREATE TABLE IF NOT EXISTS dependencies (
                 caller TEXT NOT NULL, callee TEXT NOT NULL,
@@ -92,6 +94,27 @@ def save_dependencies(session_dir: Path, document: dict, filename: str) -> None:
         # The manifest describes the active topology as a whole.
         db.execute("DELETE FROM dependencies")
         db.executemany("INSERT INTO dependencies VALUES (?, ?, ?, ?)", rows)
+
+    from services.observations import _is_managed_session_dir
+    if _is_managed_session_dir(session_dir):
+        from services.supabase_client import upsert_rows
+
+        upsert_rows(
+            "session_dependencies",
+            {
+                "session_id": session_dir.name,
+                "deps_json": [
+                    {
+                        "caller": caller,
+                        "callee": callee,
+                        "source_file": source_file,
+                        "source_position": source_position,
+                    }
+                    for caller, callee, source_file, source_position in rows
+                ],
+            },
+            on_conflict="session_id",
+        )
 
 
 def load_dependencies(session_dir: Path) -> list[dict]:

@@ -1,0 +1,12 @@
+# Lean runtime requirements for Vercel Python Serverless Function
+# (Omits unused pandas and dev-only uvicorn[standard] to stay well below 250 MB)
+fastapi==0.163.1
+python-multipart==0.0.33
+pydantic==2.14.3
+pinecone==10.3.0
+networkx==3.7
+google-genai==3.3.0
+pillow==13.0.0
+python-dotenv==1.2.4
+httpx==0.28.1
+

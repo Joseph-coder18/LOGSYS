@@ -86,8 +86,8 @@ export default function MetricSparklines({ observations = [] }) {
 
   return (
     <div className="space-y-3">
-      {series.map((item) => (
-        <SparklineCard key={item.key} {...item} />
+      {series.map(({ key, ...item }) => (
+        <SparklineCard key={key} {...item} />
       ))}
     </div>
   )

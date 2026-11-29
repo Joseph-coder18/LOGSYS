@@ -105,6 +105,11 @@ export function useIncidentSession(incident, connected, onSessionsChange) {
 
   async function uploadFiles(selectedFiles) {
     if (sample || !selectedFiles.length) return
+    const totalBytes = selectedFiles.reduce((sum, file) => sum + (file.size || 0), 0)
+    if (totalBytes > 4 * 1024 * 1024) {
+      setError('Total upload size exceeds 4 MB serverless limit. Upload files in smaller batches.')
+      return
+    }
     setUploading(true)
     setError('')
     try {

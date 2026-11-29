@@ -25,7 +25,6 @@ import { SAMPLE_ID, sampleIncident } from './sample-incident'
 import BenchmarksPage from '@/components/BenchmarksPage'
 import CommandPalette from '@/components/CommandPalette'
 import DashboardPage from '@/components/DashboardPage'
-import GradientText from '@/components/GradientText'
 import IncidentWorkspace from '@/components/IncidentWorkspace'
 import SettingsPage from '@/components/SettingsPage'
 
@@ -61,7 +60,7 @@ export default function App() {
   const [initial] = useState(readInitialState)
   const [activeView, setActiveView] = useState(initial.view)
   const [selected, setSelected] = useState(initial.session)
-  const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [sidebarOpen, setSidebarOpen] = useState(() => (typeof window === 'undefined' ? true : window.innerWidth >= 768))
   const [search, setSearch] = useState('')
   const [editingId, setEditingId] = useState(null)
   const [editingName, setEditingName] = useState('')
@@ -217,163 +216,53 @@ export default function App() {
 
   return (
     <div className="flex h-dvh w-full overflow-hidden bg-[var(--bg-canvas)] text-[var(--fg-primary)]">
-      {/* Collapsible ChatGPT-style Left Sidebar */}
+      {/* Collapsible Left Sidebar (overlay drawer on < md, static column on md+) */}
       {sidebarOpen && (
-        <aside
-          aria-label="Incidents"
-          className="flex h-full w-[264px] shrink-0 flex-col border-r border-border bg-[var(--bg-sidebar)]"
-        >
-          <div className="flex items-center justify-between px-3 py-3">
-            <div className="flex items-center gap-2 font-semibold tracking-tight">
-              <span className="grid size-7 place-items-center rounded-lg bg-emerald-500/15 text-emerald-400">
-                <IconActivity className="size-4" stroke={1.75} />
+        <>
+          <div
+            aria-hidden="true"
+            onClick={() => setSidebarOpen(false)}
+            className="fixed inset-0 z-40 bg-black/50 backdrop-blur-[1px] md:hidden"
+          />
+          <aside
+            aria-label="Incidents"
+            className="fixed inset-y-0 left-0 z-50 flex h-full w-[264px] shrink-0 flex-col border-r border-border bg-[var(--bg-sidebar)] shadow-2xl md:static md:z-auto md:w-[260px] md:shadow-none"
+          >
+          <div className="flex h-12 items-center justify-between border-b border-border px-3">
+            <div className="flex items-center gap-2">
+              <span className="grid size-6 place-items-center rounded-md bg-foreground text-background">
+                <IconActivity className="size-3.5" stroke={2} />
               </span>
-              <GradientText
-                colors={['#34d399', '#38bdf8', '#818cf8']}
-                animationSpeed={6}
-                className="text-sm font-semibold"
-              >
-                LogMind-X
-              </GradientText>
+              <span className="text-[13px] font-semibold tracking-tight text-foreground">
+                LogMind
+              </span>
+              <span className="rounded border border-border bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted-foreground">
+                SRE
+              </span>
             </div>
             <Button
               variant="ghost"
               size="icon"
               onClick={() => setSidebarOpen(false)}
               aria-label="Collapse sidebar"
-              className="size-8 text-muted-foreground hover:text-foreground"
+              className="size-7 text-muted-foreground hover:text-foreground"
             >
               <IconLayoutSidebarLeftCollapse className="size-4" stroke={1.75} />
             </Button>
           </div>
 
-          <div className="space-y-2 px-3 pb-2">
+          <div className="space-y-2 border-b border-border p-2.5">
             <Button
               onClick={newIncident}
               disabled={!connected || creating}
-              className="w-full justify-start gap-2 rounded-lg border border-border bg-[var(--bg-elevated)] text-foreground hover:bg-muted"
+              size="sm"
+              className="h-8 w-full justify-start gap-2 rounded-lg text-xs font-medium shadow-none"
             >
-              <IconPlus className="size-4" stroke={1.75} />
-              <span className="text-xs font-medium">{creating ? 'Creating…' : 'New incident'}</span>
+              <IconPlus className="size-3.5" stroke={2} />
+              <span>{creating ? 'Creating…' : 'New incident'}</span>
             </Button>
 
-            {sessions.length > 0 && (
-              <div className="relative">
-                <IconSearch className="pointer-events-none absolute top-2 left-2.5 size-3.5 text-muted-foreground" />
-                <input
-                  type="text"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search incidents…"
-                  className="h-7 w-full rounded-lg border border-border bg-[var(--bg-canvas)] pl-7 pr-2 text-xs text-foreground placeholder:text-muted-foreground focus:border-[var(--border-strong)] focus:outline-none"
-                />
-              </div>
-            )}
-          </div>
-
-          <div className="flex-1 overflow-y-auto px-2 py-1">
-            {groupedSessions.length === 0 ? (
-              <p className="px-2 py-2 text-xs text-muted-foreground">
-                {search ? 'No matching incidents.' : 'No live incidents yet.'}
-              </p>
-            ) : (
-              groupedSessions.map(([groupLabel, items]) => (
-                <div key={groupLabel} className="mb-3">
-                  <div className="mb-1 px-2 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                    {groupLabel}
-                  </div>
-                  <div className="space-y-0.5">
-                    {items.map((item) => {
-                      const active = activeView === 'chat' && selected === item.id
-                      const isEditing = editingId === item.id
-                      return (
-                        <div
-                          key={item.id}
-                          className={`group flex items-center gap-1 rounded-lg px-2 py-1.5 text-sm transition-colors ${
-                            active ? 'bg-muted font-medium text-foreground' : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
-                          }`}
-                        >
-                          {isEditing ? (
-                            <form
-                              onSubmit={(e) => {
-                                e.preventDefault()
-                                saveRename(item.id)
-                              }}
-                              className="flex min-w-0 flex-1 items-center gap-1"
-                            >
-                              <input
-                                autoFocus
-                                value={editingName}
-                                onChange={(e) => setEditingName(e.target.value)}
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Escape') setEditingId(null)
-                                }}
-                                className="min-w-0 flex-1 rounded border border-border bg-[var(--bg-canvas)] px-1.5 py-0.5 text-xs text-foreground focus:outline-none"
-                              />
-                              <button type="submit" aria-label="Save name" className="p-0.5 text-emerald-400">
-                                <IconCheck className="size-3.5" />
-                              </button>
-                              <button type="button" onClick={() => setEditingId(null)} aria-label="Cancel rename" className="p-0.5 text-muted-foreground">
-                                <IconX className="size-3.5" />
-                              </button>
-                            </form>
-                          ) : (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => select(item.id)}
-                                className="flex min-w-0 flex-1 items-center gap-2 text-left"
-                              >
-                                <IconMessage className="size-3.5 shrink-0 opacity-70" stroke={1.75} />
-                                <span className="truncate text-xs">{item.name}</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setEditingId(item.id)
-                                  setEditingName(item.name)
-                                }}
-                                aria-label={`Rename ${item.name}`}
-                                className="hidden rounded p-1 text-muted-foreground hover:text-foreground group-hover:inline-flex"
-                              >
-                                <IconPencil className="size-3" stroke={1.75} />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setPendingDelete(item)}
-                                aria-label={`Delete ${item.name}`}
-                                className="hidden rounded p-1 text-muted-foreground hover:text-destructive group-hover:inline-flex"
-                              >
-                                <IconTrash className="size-3" stroke={1.75} />
-                              </button>
-                            </>
-                          )}
-                        </div>
-                      )
-                    })}
-                  </div>
-                </div>
-              ))
-            )}
-
-            <div className="mt-4 mb-1.5 px-2 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-              Demo Preview
-            </div>
-            <button
-              type="button"
-              onClick={() => select(SAMPLE_ID)}
-              className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition-colors ${
-                activeView === 'chat' && selected === SAMPLE_ID ? 'bg-muted font-medium text-foreground' : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
-              }`}
-            >
-              <IconFlask className="size-3.5 shrink-0 text-emerald-400" stroke={1.75} />
-              <span className="truncate">Sample DB Incident</span>
-            </button>
-
-            <div className="mt-5 mb-1.5 border-t border-border pt-3 px-2 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-              Workspace
-            </div>
-            <div className="space-y-0.5">
+            <nav aria-label="Workspace navigation" className="space-y-0.5 pt-0.5">
               {[
                 { id: 'dashboard', label: 'Dashboard', icon: IconLayoutDashboard },
                 { id: 'benchmarks', label: 'Benchmarks Lab', icon: IconChartBar },
@@ -387,38 +276,170 @@ export default function App() {
                     type="button"
                     onClick={() => openView(nav.id)}
                     className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition-colors ${
-                      active ? 'bg-muted font-medium text-foreground' : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
+                      active
+                        ? 'bg-[var(--bg-muted)] font-medium text-foreground'
+                        : 'text-muted-foreground hover:bg-[var(--bg-muted)]/60 hover:text-foreground'
                     }`}
                   >
-                    <Icon className="size-3.5 shrink-0 opacity-80" stroke={1.75} />
+                    <Icon className="size-3.5 shrink-0 opacity-75" stroke={1.75} />
                     <span className="truncate">{nav.label}</span>
                   </button>
                 )
               })}
+            </nav>
+          </div>
+
+          <div className="flex flex-1 flex-col overflow-hidden">
+            {sessions.length > 0 && (
+              <div className="px-2.5 pt-2.5 pb-1">
+                <div className="relative">
+                  <IconSearch className="pointer-events-none absolute top-2 left-2.5 size-3.5 text-muted-foreground" />
+                  <input
+                    type="text"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Filter incidents…"
+                    className="h-7 w-full rounded-lg border border-border bg-[var(--bg-surface)] pl-7 pr-2 text-xs text-foreground placeholder:text-muted-foreground focus:border-[var(--border-strong)] focus:outline-none"
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="subtle-scroll flex-1 overflow-y-auto px-2 py-2">
+              {groupedSessions.length === 0 ? (
+                <p className="px-2 py-2 text-xs text-muted-foreground">
+                  {search ? 'No matching incidents.' : 'No live incidents yet.'}
+                </p>
+              ) : (
+                groupedSessions.map(([groupLabel, items]) => (
+                  <div key={groupLabel} className="mb-3">
+                    <div className="mb-1 px-2 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                      {groupLabel}
+                    </div>
+                    <div className="space-y-0.5">
+                      {items.map((item) => {
+                        const active = activeView === 'chat' && selected === item.id
+                        const isEditing = editingId === item.id
+                        return (
+                          <div
+                            key={item.id}
+                            className={`group flex items-center gap-1 rounded-lg px-2 py-1.5 text-sm transition-colors ${
+                              active ? 'bg-[var(--bg-muted)] font-medium text-foreground' : 'text-muted-foreground hover:bg-[var(--bg-muted)]/60 hover:text-foreground'
+                            }`}
+                          >
+                            {isEditing ? (
+                              <form
+                                onSubmit={(e) => {
+                                  e.preventDefault()
+                                  saveRename(item.id)
+                                }}
+                                className="flex min-w-0 flex-1 items-center gap-1"
+                              >
+                                <input
+                                  autoFocus
+                                  value={editingName}
+                                  onChange={(e) => setEditingName(e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Escape') setEditingId(null)
+                                  }}
+                                  className="min-w-0 flex-1 rounded border border-border bg-[var(--bg-canvas)] px-1.5 py-0.5 text-xs text-foreground focus:outline-none"
+                                />
+                                <button type="submit" aria-label="Save name" className="p-0.5 text-emerald-500">
+                                  <IconCheck className="size-3.5" />
+                                </button>
+                                <button type="button" onClick={() => setEditingId(null)} aria-label="Cancel rename" className="p-0.5 text-muted-foreground">
+                                  <IconX className="size-3.5" />
+                                </button>
+                              </form>
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => select(item.id)}
+                                  className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                                >
+                                  <IconMessage className="size-3.5 shrink-0 opacity-60" stroke={1.75} />
+                                  <span className="truncate text-xs">{item.name}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingId(item.id)
+                                    setEditingName(item.name)
+                                  }}
+                                  aria-label={`Rename ${item.name}`}
+                                  className="hidden rounded p-1 text-muted-foreground hover:text-foreground group-hover:inline-flex"
+                                >
+                                  <IconPencil className="size-3" stroke={1.75} />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setPendingDelete(item)}
+                                  aria-label={`Delete ${item.name}`}
+                                  className="hidden rounded p-1 text-muted-foreground hover:text-destructive group-hover:inline-flex"
+                                >
+                                  <IconTrash className="size-3" stroke={1.75} />
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+                ))
+              )}
+
+              <div className="mt-4 mb-1 px-2 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                Demo
+              </div>
+              <button
+                type="button"
+                onClick={() => select(SAMPLE_ID)}
+                className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition-colors ${
+                  activeView === 'chat' && selected === SAMPLE_ID ? 'bg-[var(--bg-muted)] font-medium text-foreground' : 'text-muted-foreground hover:bg-[var(--bg-muted)]/60 hover:text-foreground'
+                }`}
+              >
+                <IconFlask className="size-3.5 shrink-0 opacity-75" stroke={1.75} />
+                <span className="truncate">Sample DB Incident</span>
+              </button>
             </div>
           </div>
 
-          {/* Sidebar Footer: Status + Theme */}
-          <div className="flex items-center justify-between border-t border-border px-3 py-2.5 text-xs text-muted-foreground">
+          {/* Sidebar Footer: Status + Shortcut + Theme */}
+          <div className="flex items-center justify-between border-t border-border px-3 py-2 text-xs text-muted-foreground">
             <div className="flex items-center gap-2">
               <span
-                className={`size-2 rounded-full ${
+                className={`size-1.5 rounded-full ${
                   connected ? 'bg-emerald-500' : status === 'checking' ? 'bg-amber-400' : 'bg-rose-500'
                 }`}
               />
-              <span>{connected ? 'API Online' : status === 'checking' ? 'Connecting…' : 'Offline'}</span>
+              <span className="text-[11px] font-medium">
+                {connected ? 'API Online' : status === 'checking' ? 'Connecting…' : 'Offline'}
+              </span>
             </div>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
-              aria-label="Toggle theme"
-              className="size-7"
-            >
-              {theme === 'dark' ? <IconSun className="size-3.5" stroke={1.75} /> : <IconMoon className="size-3.5" stroke={1.75} />}
-            </Button>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setPaletteOpen(true)}
+                title="Command Palette (Ctrl+K)"
+                className="rounded border border-border bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground hover:text-foreground"
+              >
+                ⌘K
+              </button>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+                aria-label="Toggle theme"
+                className="size-7"
+              >
+                {theme === 'dark' ? <IconSun className="size-3.5" stroke={1.75} /> : <IconMoon className="size-3.5" stroke={1.75} />}
+              </Button>
+            </div>
           </div>
         </aside>
+        </>
       )}
 
       {/* Main Conversational Canvas */}
@@ -445,15 +466,16 @@ export default function App() {
 
         {activeView === 'dashboard' ? (
           <DashboardPage
-            theme={theme}
+            sidebarCollapsed={!sidebarOpen}
             onOpenSession={select}
             onNewIncident={newIncident}
             onDeleteSession={(item) => setPendingDelete(item)}
           />
         ) : activeView === 'benchmarks' ? (
-          <BenchmarksPage theme={theme} />
+          <BenchmarksPage sidebarCollapsed={!sidebarOpen} />
         ) : activeView === 'settings' ? (
           <SettingsPage
+            sidebarCollapsed={!sidebarOpen}
             theme={theme}
             onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
           />
@@ -461,7 +483,6 @@ export default function App() {
           <IncidentWorkspace
             key={incident.id}
             incident={incident}
-            theme={theme}
             connected={connected}
             sidebarCollapsed={!sidebarOpen}
             onSessionsChange={refreshSessions}

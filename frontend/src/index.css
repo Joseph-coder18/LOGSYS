@@ -23,19 +23,22 @@
 
 :root {
   color-scheme: dark;
-  --bg-canvas: #0d0e11;
-  --bg-sidebar: #141519;
-  --bg-surface: #18191e;
-  --bg-elevated: #202228;
-  --bg-muted: #262830;
+  --bg-canvas: #0b0c0f;
+  --bg-sidebar: #111216;
+  --bg-surface: #15171c;
+  --bg-elevated: #1c1e24;
+  --bg-muted: #22242c;
   --fg-primary: #f4f4f5;
   --fg-secondary: #d4d4d8;
-  --fg-muted: #a1a1aa;
-  --border-subtle: #27272a;
-  --border-strong: #3f3f46;
+  --fg-muted: #8b8d98;
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.16);
   --accent-primary: #f4f4f5;
   --accent-fg: #09090b;
-  --user-bubble: #23252d;
+  --user-bubble: #1e2028;
+  --surface-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03), 0 1px 2px rgba(0, 0, 0, 0.25);
+  --scrollbar-thumb: rgba(255, 255, 255, 0.14);
+  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.28);
   --console-chrome: var(--bg-sidebar);
   --console-accent-surface: rgba(16, 185, 129, 0.12);
   --console-accent-border: rgba(16, 185, 129, 0.35);
@@ -43,21 +46,24 @@
 
 :root.light {
   color-scheme: light;
-  --bg-canvas: #ffffff;
-  --bg-sidebar: #f8f9fa;
+  --bg-canvas: #f8f9fb;
+  --bg-sidebar: #f2f4f7;
   --bg-surface: #ffffff;
-  --bg-elevated: #f4f4f5;
-  --bg-muted: #f4f4f5;
-  --fg-primary: #09090b;
-  --fg-secondary: #27272a;
-  --fg-muted: #71717a;
-  --border-subtle: #e4e4e7;
-  --border-strong: #d4d4d8;
-  --accent-primary: #18181b;
-  --accent-fg: #fafafa;
-  --user-bubble: #f4f4f5;
+  --bg-elevated: #f3f4f6;
+  --bg-muted: #eceef2;
+  --fg-primary: #111827;
+  --fg-secondary: #374151;
+  --fg-muted: #6b7280;
+  --border-subtle: #e4e5e9;
+  --border-strong: #d1d5db;
+  --accent-primary: #111827;
+  --accent-fg: #ffffff;
+  --user-bubble: #eef0f4;
+  --surface-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+  --scrollbar-thumb: rgba(17, 24, 39, 0.16);
+  --scrollbar-thumb-hover: rgba(17, 24, 39, 0.3);
   --console-chrome: var(--bg-sidebar);
-  --console-accent-surface: rgba(16, 185, 129, 0.1);
+  --console-accent-surface: rgba(16, 185, 129, 0.08);
   --console-accent-border: rgba(16, 185, 129, 0.3);
 }
 
@@ -70,7 +76,9 @@
     background: var(--bg-canvas);
     color: var(--fg-primary);
     font-family: var(--font-sans);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
   button:not(:disabled), summary {
     cursor: pointer;
@@ -79,8 +87,43 @@
     flex-shrink: 0;
   }
   ::selection {
-    background: rgba(56, 189, 248, 0.25);
+    background: rgba(56, 189, 248, 0.22);
   }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
+  }
+  *::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  *::-webkit-scrollbar-thumb {
+    border-radius: 9999px;
+    background: var(--scrollbar-thumb);
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background: var(--scrollbar-thumb-hover);
+  }
+}
+
+.subtle-scroll {
+  scrollbar-color: transparent transparent;
+}
+.subtle-scroll:hover {
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+.subtle-scroll::-webkit-scrollbar-thumb {
+  background: transparent;
+}
+.subtle-scroll:hover::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
 /* Shared helper styles for Graph, Timeline, and Inspector subcomponents */

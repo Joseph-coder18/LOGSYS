@@ -1,15 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Badge as ChakraBadge, Progress, SimpleGrid, Stat } from '@chakra-ui/react'
-import { IconCpu, IconGraph, IconRefresh, IconShieldCheck } from '@tabler/icons-react'
+import { IconCheck, IconRefresh, IconX } from '@tabler/icons-react'
 import { Button } from '@/components/ui/button'
 import { Alert, Card, Skeleton } from '@/components/ui/surfaces'
 import { getBenchmarks } from '@/services/api'
-import AnimatedContent from './AnimatedContent'
-import BlurText from './BlurText'
-import CountUp from './CountUp'
-import SpotlightCard from './SpotlightCard'
 
-export default function BenchmarksPage({ theme = 'dark' }) {
+export default function BenchmarksPage({ sidebarCollapsed = false }) {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -39,22 +34,19 @@ export default function BenchmarksPage({ theme = 'dark' }) {
   const ranker = data?.audit_and_ranking?.unsupervised_causal_ranker || {}
 
   return (
-    <div className="flex-1 overflow-y-auto px-6 py-8">
+    <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-6 sm:py-7">
       <div className="mx-auto max-w-5xl space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <BlurText
-              text="Benchmarks & Novelty Lab"
-              trigger="load"
-              delay={60}
-              className="text-2xl font-semibold tracking-tight"
-            />
-            <p className="mt-1 text-sm text-muted-foreground">
-              Reproducible ablation metrics from <code className="font-mono text-xs">evaluation_results.json</code>
+          <div className={sidebarCollapsed ? 'pl-10' : ''}>
+            <h1 className="text-xl font-semibold tracking-tight text-foreground">
+              Benchmarks &amp; Novelty Lab
+            </h1>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Reproducible ablation metrics from <code className="font-mono">evaluation_results.json</code>
               {data?.run?.at ? ` · Last run ${data.run.at.slice(0, 19).replace('T', ' ')} UTC` : ''}.
             </p>
           </div>
-          <Button variant="outline" size="sm" onClick={load} disabled={loading} className="gap-1.5 text-xs">
+          <Button variant="outline" size="sm" onClick={load} disabled={loading} className="h-8 gap-1.5 text-xs">
             <IconRefresh className="size-3.5" /> Refresh
           </Button>
         </div>
@@ -62,144 +54,186 @@ export default function BenchmarksPage({ theme = 'dark' }) {
         {error && <Alert>{error}</Alert>}
 
         {loading && !data ? (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            {[0, 1, 2].map((i) => <Skeleton key={i} className="h-32 w-full rounded-2xl" />)}
-          </div>
+          <Skeleton className="h-28 w-full rounded-xl" />
         ) : data && (
-          <AnimatedContent trigger="mount" distance={16} duration={0.35}>
-            <div className="space-y-6">
-              {/* Top Ablation Highlights */}
-              <SimpleGrid columns={{ base: 1, sm: 3 }} gap={4}>
-                <SpotlightCard theme={theme} spotlightColor="rgba(56, 189, 248, 0.22)" className="rounded-2xl border border-border bg-[var(--bg-surface)] p-4">
-                  <Stat.Root>
-                    <Stat.Label className="text-xs text-muted-foreground">Graph Retrieval Top-1</Stat.Label>
-                    <Stat.ValueText className="mt-1 font-mono text-3xl font-semibold text-sky-400">
-                      <CountUp from={0} to={Math.round((kg.top_1 || 0) * 100)} duration={0.6} trigger="load" suffix="%" />
-                    </Stat.ValueText>
-                    <Stat.HelpText className="text-[11px] text-muted-foreground">
-                      Up from {Math.round((kw.top_1 || 0) * 100)}% keyword-only
-                    </Stat.HelpText>
-                  </Stat.Root>
-                </SpotlightCard>
+          <div className="space-y-6">
+            {/* Unified 3-Column Eval Summary Strip */}
+            <div className="grid grid-cols-1 divide-y divide-border overflow-hidden rounded-xl border border-border bg-[var(--bg-surface)] shadow-[var(--surface-shadow)] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+              <div className="p-4">
+                <div className="text-[11px] font-medium text-muted-foreground">Graph Retrieval Top-1</div>
+                <div className="tabular-nums mt-1.5 font-mono text-2xl font-semibold tracking-tight text-foreground">
+                  {Math.round((kg.top_1 || 0) * 100)}%
+                </div>
+                <div className="tabular-nums mt-1 text-[11px] text-muted-foreground">
+                  Up from {Math.round((kw.top_1 || 0) * 100)}% keyword-only
+                </div>
+              </div>
 
-                <SpotlightCard theme={theme} spotlightColor="rgba(16, 185, 129, 0.22)" className="rounded-2xl border border-border bg-[var(--bg-surface)] p-4">
-                  <Stat.Root>
-                    <Stat.Label className="text-xs text-muted-foreground">Verifier Decision Match</Stat.Label>
-                    <Stat.ValueText className="mt-1 font-mono text-3xl font-semibold text-emerald-400">
-                      <CountUp from={0} to={verifier.matched || 0} duration={0.6} trigger="load" suffix={` / ${verifier.total || 0}`} />
-                    </Stat.ValueText>
-                    <Stat.HelpText className="text-[11px] text-muted-foreground">
-                      {verifier.false_supported ?? 0} false supported decisions
-                    </Stat.HelpText>
-                  </Stat.Root>
-                </SpotlightCard>
+              <div className="p-4">
+                <div className="text-[11px] font-medium text-muted-foreground">Verifier Decision Match</div>
+                <div className="tabular-nums mt-1.5 font-mono text-2xl font-semibold tracking-tight text-emerald-500">
+                  {verifier.matched || 0} / {verifier.total || 0}
+                </div>
+                <div className="tabular-nums mt-1 text-[11px] text-muted-foreground">
+                  {verifier.false_supported ?? 0} false supported decisions
+                </div>
+              </div>
 
-                <SpotlightCard theme={theme} spotlightColor="rgba(192, 132, 252, 0.22)" className="rounded-2xl border border-border bg-[var(--bg-surface)] p-4">
-                  <Stat.Root>
-                    <Stat.Label className="text-xs text-muted-foreground">Unsupervised Causal Ranker</Stat.Label>
-                    <Stat.ValueText className="mt-1 font-mono text-3xl font-semibold text-purple-400">
-                      <CountUp from={0} to={Math.round((ranker.top_score || 0) * 100)} duration={0.6} trigger="load" suffix="%" />
-                    </Stat.ValueText>
-                    <Stat.HelpText className="text-[11px] text-muted-foreground">
-                      Top-1 origin: {ranker.predicted_origin || '—'} ({ranker.top1_match ? 'Match' : 'Miss'})
-                    </Stat.HelpText>
-                  </Stat.Root>
-                </SpotlightCard>
-              </SimpleGrid>
+              <div className="p-4">
+                <div className="text-[11px] font-medium text-muted-foreground">Unsupervised Causal Ranker</div>
+                <div className="tabular-nums mt-1.5 font-mono text-2xl font-semibold tracking-tight text-foreground">
+                  {Math.round((ranker.top_score || 0) * 100)}%
+                </div>
+                <div className="mt-1 text-[11px] text-muted-foreground">
+                  Origin: <span className="font-mono text-foreground">{ranker.predicted_origin || '—'}</span> ({ranker.top1_match ? 'Match' : 'Miss'})
+                </div>
+              </div>
+            </div>
 
-              {/* Retrieval Comparison Bars */}
-              <Card className="space-y-4 p-4">
-                <h2 className="flex items-center gap-2 text-sm font-semibold">
-                  <IconGraph className="size-4 text-sky-400" />
+            {/* Retrieval Ablation */}
+            <Card className="space-y-4 p-4 shadow-[var(--surface-shadow)]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   Retrieval Ablation: Keyword Only vs. Keyword + Dependency Graph
                 </h2>
-                <div className="space-y-4">
-                  {[
-                    { label: 'Top-1 Accuracy', base: kw.top_1 || 0, graph: kg.top_1 || 0 },
-                    { label: 'Recall@5', base: kw.recall_at_5 || 0, graph: kg.recall_at_5 || 0 },
-                    { label: 'Mean Reciprocal Rank (MRR)', base: kw.mrr || 0, graph: kg.mrr || 0 },
-                  ].map((row) => (
-                    <div key={row.label} className="space-y-1.5">
+                <div className="flex items-center gap-4 text-[11px] text-muted-foreground">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="size-2 rounded-full bg-zinc-500" /> Keyword Only
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="size-2 rounded-full bg-emerald-500" /> Keyword + Graph
+                  </span>
+                </div>
+              </div>
+
+              <div className="divide-y divide-border">
+                {[
+                  { label: 'Top-1 Accuracy', base: kw.top_1 || 0, graph: kg.top_1 || 0 },
+                  { label: 'Recall@5', base: kw.recall_at_5 || 0, graph: kg.recall_at_5 || 0 },
+                  { label: 'Mean Reciprocal Rank (MRR)', base: kw.mrr || 0, graph: kg.mrr || 0 },
+                ].map((row) => {
+                  const delta = Math.round((row.graph - row.base) * 100)
+                  return (
+                    <div key={row.label} className="space-y-2 py-3 first:pt-0 last:pb-0">
                       <div className="flex items-center justify-between text-xs">
-                        <span className="font-medium">{row.label}</span>
-                        <span className="font-mono text-muted-foreground">
-                          {row.base.toFixed(2)} → <strong className="text-emerald-400">{row.graph.toFixed(2)}</strong>
-                        </span>
+                        <span className="font-medium text-foreground">{row.label}</span>
+                        <div className="flex items-center gap-2 font-mono">
+                          <span className="tabular-nums text-muted-foreground">
+                            {row.base.toFixed(2)} → <strong className="text-foreground">{row.graph.toFixed(2)}</strong>
+                          </span>
+                          {delta !== 0 && (
+                            <span className={`tabular-nums rounded border px-1.5 py-0.5 text-[10px] font-medium ${
+                              delta > 0
+                                ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-500'
+                                : 'border-rose-500/30 bg-rose-500/10 text-rose-500'
+                            }`}>
+                              {delta > 0 ? `+${delta}%` : `${delta}%`}
+                            </span>
+                          )}
+                        </div>
                       </div>
-                      <div className="grid grid-cols-2 gap-2">
-                        <Progress.Root value={Math.round(row.base * 100)} size="xs" colorPalette="gray">
-                          <Progress.Track><Progress.Range /></Progress.Track>
-                        </Progress.Root>
-                        <Progress.Root value={Math.round(row.graph * 100)} size="xs" colorPalette="green">
-                          <Progress.Track><Progress.Range /></Progress.Track>
-                        </Progress.Root>
+                      <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-muted)]">
+                          <div className="h-full rounded-full bg-zinc-500" style={{ width: `${Math.round(row.base * 100)}%` }} />
+                        </div>
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-muted)]">
+                          <div className="h-full rounded-full bg-emerald-500" style={{ width: `${Math.round(row.graph * 100)}%` }} />
+                        </div>
                       </div>
+                    </div>
+                  )
+                })}
+              </div>
+            </Card>
+
+            {/* Verifier Matrix & Novelty Guardrails */}
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              <Card className="overflow-hidden shadow-[var(--surface-shadow)]">
+                <div className="flex items-center justify-between border-b border-border px-4 py-3">
+                  <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    Deterministic Gate
+                  </h2>
+                  <span className="tabular-nums font-mono text-[11px] text-muted-foreground">
+                    {cases.length} variants
+                  </span>
+                </div>
+                <div className="divide-y divide-border">
+                  {cases.map((c) => (
+                    <div key={c.name} className="flex items-center justify-between gap-3 px-4 py-2.5 text-xs">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        {c.matched ? (
+                          <IconCheck className="size-3.5 shrink-0 text-emerald-500" />
+                        ) : (
+                          <IconX className="size-3.5 shrink-0 text-rose-500" />
+                        )}
+                        <div className="min-w-0">
+                          <div className="truncate font-medium text-foreground">{c.name}</div>
+                          <div className="font-mono text-[10px] text-muted-foreground">
+                            Expected: {c.expected_decision}
+                          </div>
+                        </div>
+                      </div>
+                      <span className={`shrink-0 rounded-md border px-2 py-0.5 font-mono text-[10px] font-medium ${
+                        c.matched
+                          ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-500'
+                          : 'border-rose-500/30 bg-rose-500/10 text-rose-500'
+                      }`}>
+                        {c.actual_decision}
+                      </span>
                     </div>
                   ))}
                 </div>
               </Card>
 
-              {/* Verifier Missing-Telemetry Matrix + Novelty Pillars */}
-              <SimpleGrid columns={{ base: 1, lg: 2 }} gap={4}>
-                <Card className="space-y-3 p-4">
-                  <h2 className="flex items-center gap-2 text-sm font-semibold">
-                    <IconShieldCheck className="size-4 text-emerald-400" />
-                    Deterministic Gate ({cases.length} Variants)
-                  </h2>
-                  <div className="space-y-2">
-                    {cases.map((c) => (
-                      <div key={c.name} className="flex items-center justify-between rounded-lg border border-border bg-[var(--bg-canvas)] px-3 py-2 text-xs">
-                        <div>
-                          <div className="font-medium">{c.name}</div>
-                          <div className="font-mono text-[10px] text-muted-foreground">Expected: {c.expected_decision}</div>
-                        </div>
-                        <ChakraBadge size="sm" colorPalette={c.matched ? 'green' : 'red'}>
-                          {c.actual_decision}
-                        </ChakraBadge>
-                      </div>
-                    ))}
-                  </div>
-                </Card>
-
-                <Card className="space-y-3 p-4">
-                  <h2 className="flex items-center gap-2 text-sm font-semibold">
-                    <IconCpu className="size-4 text-purple-400" />
+              <Card className="overflow-hidden shadow-[var(--surface-shadow)]">
+                <div className="border-b border-border px-4 py-3">
+                  <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                     Novelty Guardrails
                   </h2>
-                  <div className="space-y-2.5 text-xs">
-                    <div className="rounded-lg border border-border bg-[var(--bg-canvas)] p-3">
-                      <div className="flex items-center justify-between">
-                        <span className="font-semibold">Post-Generation Claim Auditor</span>
-                        <ChakraBadge size="sm" colorPalette={auditor.hallucination_flagged ? 'green' : 'red'}>
-                          {auditor.hallucination_flagged ? 'Hallucination Caught' : 'Not Triggered'}
-                        </ChakraBadge>
-                      </div>
-                      <p className="mt-1.5 text-muted-foreground">
-                        Exact citation score: <strong className="font-mono text-foreground">{auditor.exact_match_score ?? '—'}</strong> · Perturbed (30,002 ms vs 30,045 ms) score:{' '}
-                        <strong className="font-mono text-amber-400">{auditor.perturbed_hallucination_score ?? '—'}</strong>
-                      </p>
+                </div>
+                <div className="divide-y divide-border text-xs">
+                  <div className="space-y-1.5 p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-foreground">Post-Generation Claim Auditor</span>
+                      <span className={`rounded-md border px-2 py-0.5 text-[10px] font-medium ${
+                        auditor.hallucination_flagged
+                          ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-500'
+                          : 'border-rose-500/30 bg-rose-500/10 text-rose-500'
+                      }`}>
+                        {auditor.hallucination_flagged ? 'Hallucination Caught' : 'Not Triggered'}
+                      </span>
                     </div>
-
-                    <div className="rounded-lg border border-border bg-[var(--bg-canvas)] p-3">
-                      <div className="flex items-center justify-between">
-                        <span className="font-semibold">Unsupervised Temporal-Causal Ranker</span>
-                        <ChakraBadge size="sm" colorPalette={ranker.top1_match ? 'green' : 'red'}>
-                          {ranker.top1_match ? 'Top-1 Localized' : 'Missed'}
-                        </ChakraBadge>
-                      </div>
-                      <p className="mt-1.5 text-muted-foreground">
-                        Unseen DNS stall chain: predicted <code className="font-mono text-foreground">{ranker.predicted_origin || '—'}</code> with score{' '}
-                        <strong className="font-mono text-purple-400">{ranker.top_score ?? '—'}</strong>.
-                      </p>
-                    </div>
+                    <p className="text-muted-foreground">
+                      Exact citation score:{' '}
+                      <strong className="tabular-nums font-mono text-foreground">{auditor.exact_match_score ?? '—'}</strong> ·
+                      Perturbed (30,002 ms vs 30,045 ms) score:{' '}
+                      <strong className="tabular-nums font-mono text-amber-500">{auditor.perturbed_hallucination_score ?? '—'}</strong>
+                    </p>
                   </div>
-                </Card>
-              </SimpleGrid>
+
+                  <div className="space-y-1.5 p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-foreground">Unsupervised Temporal-Causal Ranker</span>
+                      <span className={`rounded-md border px-2 py-0.5 text-[10px] font-medium ${
+                        ranker.top1_match
+                          ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-500'
+                          : 'border-rose-500/30 bg-rose-500/10 text-rose-500'
+                      }`}>
+                        {ranker.top1_match ? 'Top-1 Localized' : 'Missed'}
+                      </span>
+                    </div>
+                    <p className="text-muted-foreground">
+                      Unseen DNS stall chain: predicted{' '}
+                      <code className="font-mono text-foreground">{ranker.predicted_origin || '—'}</code> with score{' '}
+                      <strong className="tabular-nums font-mono text-foreground">{ranker.top_score ?? '—'}</strong>.
+                    </p>
+                  </div>
+                </div>
+              </Card>
             </div>
-          </AnimatedContent>
+          </div>
         )}
       </div>
     </div>
   )
 }
-
